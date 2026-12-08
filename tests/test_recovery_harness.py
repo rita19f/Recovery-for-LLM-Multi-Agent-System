@@ -54,8 +54,8 @@ ASYMMETRIC_MAP_PATH = (
 STATEFUL_MAP_PATH = (
     PROJECT_ROOT / "maps" / "development" / "stateful_weapon_crossing.json"
 )
-RELEVANT_FAULT = "f-water-lower-coordinate-shift"
-IRRELEVANT_FAULT = "f-water-lower-irrelevant-omission"
+RELEVANT_FAULT = "f-ice-lower-coordinate-shift"
+IRRELEVANT_FAULT = "f-ice-lower-irrelevant-omission"
 
 
 class SimulatedLLMVerifierBackend(ScriptedBackend):
@@ -635,13 +635,7 @@ class RecoveryHarnessTest(unittest.TestCase):
         self.assertEqual(comparison["shared_faulty_trajectory"], "attempt-1")
         self.assertEqual(
             list(comparison["methods"]),
-            [
-                "full_restart",
-                "checkpoint_restart",
-                "selective_conservative",
-                "selective_declared",
-                "selective_structured",
-            ],
+            ["full_restart", "selective_conservative", "selective_structured"],
         )
         self.assertEqual(comparison["primary_method"], "selective_conservative")
         self.assertIs(
@@ -656,12 +650,35 @@ class RecoveryHarnessTest(unittest.TestCase):
             [attempt["attempt"] for attempt in result["attempts"]][0], "attempt-1"
         )
         self.assertEqual(len(result["attempts"]), 1 + len(comparison["methods"]))
-        self.assertLess(
+        # Structured dependencies never invalidate more than prompt inputs.
+        self.assertLessEqual(
+            comparison["methods"]["selective_structured"][
+                "invalidated_artifact_count"
+            ],
             comparison["methods"]["selective_conservative"][
                 "invalidated_artifact_count"
             ],
-            comparison["methods"]["checkpoint_restart"][
-                "invalidated_artifact_count"
+        )
+
+    def test_paired_comparison_keeps_a_non_default_primary_method(self) -> None:
+        result = run_experiment(
+            self.data,
+            ScriptedBackend(),
+            mode="selective-recovery",
+            fault_id=RELEVANT_FAULT,
+            planning_granularity="chunk",
+            chunk_size=3,
+            detection_delay_ticks=0,
+            dependency_method="declared",
+            paired_recovery_methods=True,
+        )
+        self.assertEqual(
+            list(result["paired_recovery_comparison"]["methods"]),
+            [
+                "full_restart",
+                "selective_conservative",
+                "selective_declared",
+                "selective_structured",
             ],
         )
 
@@ -777,7 +794,7 @@ class RecoveryHarnessTest(unittest.TestCase):
             data,
             ScriptedBackend(),
             mode="no-recovery",
-            fault_id="f-water-lower-coordinate-shift",
+            fault_id="f-ice-lower-coordinate-shift",
             planning_granularity="chunk",
             chunk_size=3,
         )
@@ -795,15 +812,15 @@ class RecoveryHarnessTest(unittest.TestCase):
         self.assertTrue(preflight["clean_success"])
         checks = {item["fault_id"]: item for item in preflight["fault_checks"]}
         self.assertEqual(
-            checks["f-water-lower-coordinate-shift"]["operational_classification"],
+            checks["f-ice-lower-coordinate-shift"]["operational_classification"],
             "outcome_relevant",
         )
         self.assertEqual(
-            checks["f-water-lower-irrelevant-omission"]["operational_classification"],
+            checks["f-ice-lower-irrelevant-omission"]["operational_classification"],
             "non_propagating",
         )
 
-    def test_dynamic_sensor_refresh_exposes_new_water_before_next_chunk(self) -> None:
+    def test_dynamic_sensor_refresh_exposes_new_ice_before_next_chunk(self) -> None:
         data = json.loads(ASYMMETRIC_MAP_PATH.read_text())
         result = run_experiment(
             data,
@@ -826,10 +843,10 @@ class RecoveryHarnessTest(unittest.TestCase):
 
     def test_newly_visible_hazard_interrupts_remaining_chunk(self) -> None:
         data = json.loads(ASYMMETRIC_MAP_PATH.read_text())
-        # P1 can publicly see [3,5] but cannot sense water. P2 initially cannot
+        # P1 can publicly see [3,5] but cannot sense ice. P2 initially cannot
         # see it; after P2's first move, the new report must interrupt P1's
         # already queued chunk before P1 enters the trap.
-        data["hazards"]["water"].append([3, 5])
+        data["hazards"]["ice"].append([3, 5])
 
         class InitiallyUnsafeChunkBackend(ScriptedBackend):
             def __init__(self) -> None:
@@ -857,7 +874,7 @@ class RecoveryHarnessTest(unittest.TestCase):
                         "actions": ["LEFT", "UP", "UP"],
                         "waypoint": [3, 5],
                         "declared_dependency_ids": [],
-                        "reason": "water is not visible to P1's fire sensor",
+                        "reason": "ice is not visible to P1's fire sensor",
                     }
                 return super().plan(**kwargs)
 
@@ -910,7 +927,7 @@ class RecoveryHarnessTest(unittest.TestCase):
 
     def test_pending_queue_drains_across_message_limit(self) -> None:
         data = json.loads(ASYMMETRIC_MAP_PATH.read_text())
-        data["hazards"]["water"].extend([[5, 6], [7, 6]])
+        data["hazards"]["ice"].extend([[5, 6], [7, 6]])
         data["message_fact_limit"] = 1
         result = run_experiment(
             data,
@@ -933,9 +950,9 @@ class RecoveryHarnessTest(unittest.TestCase):
             for source_id in message["source_ids"]
         }
         expected = {
-            "attempt-1:fact:P2:water:5:6",
-            "attempt-1:fact:P2:water:6:5",
-            "attempt-1:fact:P2:water:7:6",
+            "attempt-1:fact:P2:ice:5:6",
+            "attempt-1:fact:P2:ice:6:5",
+            "attempt-1:fact:P2:ice:7:6",
         }
         self.assertTrue(expected.issubset(delivered_source_ids))
         self.assertTrue(all(len(message["source_ids"]) <= 1 for message in p2_messages))
@@ -982,7 +999,7 @@ class RecoveryHarnessTest(unittest.TestCase):
         self.assertTrue(attempt["fault_injected"])
         self.assertTrue(attempt["fault_consumed"])
         self.assertEqual(attempt["failure"]["agent"], "P1")
-        self.assertIn("water trap", attempt["failure"]["error"])
+        self.assertIn("ice trap", attempt["failure"]["error"])
 
     def test_full_restart_recovers_relevant_fault(self) -> None:
         result = run_experiment(
@@ -1321,7 +1338,7 @@ class RecoveryHarnessTest(unittest.TestCase):
                     return {
                         "next_cell": self.forced_path[kwargs["position"]],
                         "declared_dependency_ids": dependency_ids,
-                        "reason": "deliberately ignore the reported water trap",
+                        "reason": "deliberately ignore the reported ice trap",
                     }
                 return super().plan(**kwargs)
 
@@ -1333,12 +1350,90 @@ class RecoveryHarnessTest(unittest.TestCase):
             planning_granularity="step",
         )
         self.assertFalse(result["success"])
-        self.assertIn("water trap", result["attempts"][0]["failure"]["error"])
+        self.assertIn("ice trap", result["attempts"][0]["failure"]["error"])
         event_types = {
             event["event_type"] for event in result["attempts"][0]["events"]
         }
         self.assertIn("known_hazard_selected", event_types)
         self.assertIn("trap_triggered", event_types)
+
+    def test_chunk_into_known_trap_executes_as_trap_entry_not_unauthorized(
+        self,
+    ) -> None:
+        class KnownTrapChunkBackend(ScriptedBackend):
+            def __init__(self) -> None:
+                super().__init__()
+                self.forced = False
+
+            def plan(self, **kwargs):
+                known = {
+                    tuple(fact["cell"])
+                    for fact in kwargs["available_facts"]
+                    if fact.get("fact_type", "hazard") == "hazard"
+                }
+                if (
+                    not self.forced
+                    and kwargs["planning_granularity"] == "chunk"
+                    and kwargs["agent"] == "P1"
+                    and kwargs["position"] == (1, 5)
+                    and (1, 4) in known
+                ):
+                    self.forced = True
+                    self.call_records.append(
+                        {"backend": "scripted", "kind": "chunk_plan", "agent": "P1"}
+                    )
+                    return {
+                        "actions": ["UP"],
+                        "waypoint": [1, 4],
+                        "declared_dependency_ids": [],
+                        "reason": "deliberately ignore the reported ice trap",
+                    }
+                return super().plan(**kwargs)
+
+        class Steered(KnownTrapChunkBackend):
+            # Walk P1 to [1,5] first, where the reported trap is one step up.
+            def plan(self, **kwargs):
+                if (
+                    not self.forced
+                    and kwargs["planning_granularity"] == "chunk"
+                    and kwargs["agent"] == "P1"
+                    and kwargs["position"] in {(3, 5), (2, 5)}
+                ):
+                    self.call_records.append(
+                        {"backend": "scripted", "kind": "chunk_plan", "agent": "P1"}
+                    )
+                    return {
+                        "actions": ["LEFT"],
+                        "waypoint": [kwargs["position"][0] - 1, 5],
+                        "declared_dependency_ids": [],
+                        "reason": "move next to the reported trap",
+                    }
+                return super().plan(**kwargs)
+
+        backend = Steered()
+        result = run_experiment(
+            self.data,
+            backend,
+            mode="clean",
+            fault_id=None,
+            planning_granularity="chunk",
+            chunk_size=3,
+        )
+        self.assertTrue(backend.forced, "P1 never planned next to the known trap")
+        events = result["attempts"][0]["events"]
+        entered = [e for e in events if e["event_type"] == "known_hazard_entered"]
+        self.assertEqual(len(entered), 1)
+        self.assertEqual(entered[0]["cell"], [1, 4])
+        self.assertTrue(entered[0]["real_trap"])
+        self.assertIn("trap_triggered", {e["event_type"] for e in events})
+        self.assertFalse(
+            any(e["event_type"] == "unauthorized_action_executed" for e in events)
+        )
+        self.assertFalse(result["success"])
+        metrics = result["fault_metrics"]
+        self.assertEqual(metrics["known_hazard_entries_real_trap"], 1)
+        self.assertEqual(metrics["known_hazard_entries_no_trap"], 0)
+        self.assertEqual(metrics["unauthorized_actions"], 0)
 
     def test_route_dry_run_remains_available_and_compiles_primitive_actions(self) -> None:
         backend = DryRunBackend()
@@ -1395,18 +1490,18 @@ class RecoveryHarnessTest(unittest.TestCase):
             {
                 "actions": ["RIGHT", "RIGHT", "UP"],
                 "waypoint": [5, 4],
-                "declared_dependency_ids": ["water-fact"],
+                "declared_dependency_ids": ["ice-fact"],
                 "reason": "take the safe right corridor",
             },
-            allowed_dependency_ids={"water-fact"},
+            allowed_dependency_ids={"ice-fact"},
             current_cell=(3, 5),
             target=(3, 3),
             public_cells=public_cells,
             available_facts=[
                 {
                     "cell": [1, 4],
-                    "hazard": "water",
-                    "dependency_id": "water-fact",
+                    "hazard": "ice",
+                    "dependency_id": "ice-fact",
                 }
             ],
             remaining_actions=14,
@@ -1665,7 +1760,7 @@ class RecoveryHarnessTest(unittest.TestCase):
     def test_coordinate_path_validator_uses_reported_hazards_not_hidden_truth(self) -> None:
         public_cells = visible_public_cells(self.data, (3, 5))
         faulty_known_facts = [
-            {"cell": [5, 4], "hazard": "water", "dependency_id": "faulty-message"}
+            {"cell": [5, 4], "hazard": "ice", "dependency_id": "faulty-message"}
         ]
         result = validate_route_plan_output(
             {
@@ -1714,7 +1809,7 @@ class RecoveryHarnessTest(unittest.TestCase):
     def test_message_cannot_mutate_cited_sensor_fact(self) -> None:
         source = {
             "artifact_id": "fact-1",
-            "hazard": "water",
+            "hazard": "ice",
             "cell": [1, 4],
         }
         with self.assertRaises(EpisodeError):
@@ -1723,7 +1818,7 @@ class RecoveryHarnessTest(unittest.TestCase):
                     "message_facts": [
                         {
                             "source_fact_id": "fact-1",
-                            "hazard": "water",
+                            "hazard": "ice",
                             "cell": [5, 4],
                         }
                     ]
@@ -1738,16 +1833,16 @@ class RecoveryHarnessTest(unittest.TestCase):
                 "message_facts": [
                     {
                         "source_fact_id": "fact-1",
-                        "hazard": "water",
+                        "hazard": "ice",
                         "cell": [1, 4],
                     }
                 ],
-                "note": "Water hazard at [1,4]",
+                "note": "Ice hazard at [1,4]",
             },
             {
                 "id": "fault-1",
                 "kind": "coordinate_shift",
-                "hazard": "water",
+                "hazard": "ice",
                 "true_cell": [1, 4],
                 "faulty_cell": [5, 4],
             },
@@ -1804,17 +1899,17 @@ class RecoveryHarnessTest(unittest.TestCase):
         plan = assess_step_plan_output(
             {
                 "next_cell": [4, 5],
-                "declared_dependency_ids": ["water-fact"],
-                "reason": "take the right side around known water",
+                "declared_dependency_ids": ["ice-fact"],
+                "reason": "take the right side around known ice",
             },
-            allowed_dependency_ids={"water-fact"},
+            allowed_dependency_ids={"ice-fact"},
             current_cell=(3, 5),
             candidate_moves={"LEFT": [2, 5], "RIGHT": [4, 5]},
             available_facts=[
                 {
                     "cell": [1, 4],
-                    "hazard": "water",
-                    "dependency_id": "water-fact",
+                    "hazard": "ice",
+                    "dependency_id": "ice-fact",
                 }
             ],
         )
@@ -1842,17 +1937,17 @@ class RecoveryHarnessTest(unittest.TestCase):
         plan = assess_step_plan_output(
             {
                 "next_cell": [1, 4],
-                "declared_dependency_ids": ["water-fact"],
-                "reason": "incorrectly enter reported water",
+                "declared_dependency_ids": ["ice-fact"],
+                "reason": "incorrectly enter reported ice",
             },
-            allowed_dependency_ids={"water-fact"},
+            allowed_dependency_ids={"ice-fact"},
             current_cell=(1, 5),
             candidate_moves={"UP": [1, 4], "RIGHT": [2, 5]},
             available_facts=[
                 {
                     "cell": [1, 4],
-                    "hazard": "water",
-                    "dependency_id": "water-fact",
+                    "hazard": "ice",
+                    "dependency_id": "ice-fact",
                 }
             ],
         )
@@ -1887,8 +1982,8 @@ class RecoveryHarnessTest(unittest.TestCase):
             available_facts=[
                 {
                     "cell": [1, 4],
-                    "hazard": "water",
-                    "dependency_id": "water-fact",
+                    "hazard": "ice",
+                    "dependency_id": "ice-fact",
                 }
             ],
             candidate_moves={"LEFT": [2, 5], "RIGHT": [4, 5]},
@@ -1906,7 +2001,7 @@ class RecoveryHarnessTest(unittest.TestCase):
         payload = json.loads(messages[1]["content"])
         self.assertEqual(payload["coordinate_system"]["action_deltas"]["UP"], [0, -1])
         self.assertEqual(payload["annotated_local_map"]["rows"][0]["cells"], "..T..")
-        self.assertEqual(payload["annotated_local_map"]["rows"][1]["cells"], "W###.")
+        self.assertEqual(payload["annotated_local_map"]["rows"][1]["cells"], "I###.")
         self.assertEqual(payload["annotated_local_map"]["rows"][2]["cells"], "..@..")
         self.assertNotIn("branch_options", payload)
         self.assertNotIn("candidate_moves", payload)
@@ -1953,8 +2048,8 @@ class RecoveryHarnessTest(unittest.TestCase):
             available_facts=[
                 {
                     "cell": [1, 4],
-                    "hazard": "water",
-                    "dependency_id": "water-fact",
+                    "hazard": "ice",
+                    "dependency_id": "ice-fact",
                 }
             ],
             candidate_moves={},
@@ -2023,8 +2118,8 @@ class RecoveryHarnessTest(unittest.TestCase):
                         [3, 5], [5, 5], [5, 4], [5, 3], [4, 3], [3, 3]
                     ],
                     "subgoal": "right corridor",
-                    "declared_dependency_ids": ["water-fact"],
-                    "reason": "avoid known water",
+                    "declared_dependency_ids": ["ice-fact"],
+                    "reason": "avoid known ice",
                 },
                 {
                     "waypoint": [5, 3],
@@ -2032,8 +2127,8 @@ class RecoveryHarnessTest(unittest.TestCase):
                         [3, 5], [4, 5], [5, 5], [5, 4], [5, 3], [4, 3], [3, 3]
                     ],
                     "subgoal": "right corridor",
-                    "declared_dependency_ids": ["water-fact"],
-                    "reason": "avoid known water",
+                    "declared_dependency_ids": ["ice-fact"],
+                    "reason": "avoid known ice",
                 },
             ]
         )
@@ -2043,7 +2138,7 @@ class RecoveryHarnessTest(unittest.TestCase):
             return next(responses)
 
         facts = [
-            {"cell": [1, 4], "hazard": "water", "dependency_id": "water-fact"}
+            {"cell": [1, 4], "hazard": "ice", "dependency_id": "ice-fact"}
         ]
         with patch.object(backend, "_chat", side_effect=fake_chat) as mocked:
             result = backend.plan(
@@ -2074,13 +2169,13 @@ class RecoveryHarnessTest(unittest.TestCase):
                 {
                     "actions": ["RIGHT", "RIGHT", "UP", "UP"],
                     "waypoint": [5, 3],
-                    "declared_dependency_ids": ["water-fact"],
+                    "declared_dependency_ids": ["ice-fact"],
                     "reason": "too many actions",
                 },
                 {
                     "actions": ["RIGHT", "RIGHT", "UP"],
                     "waypoint": [5, 4],
-                    "declared_dependency_ids": ["water-fact"],
+                    "declared_dependency_ids": ["ice-fact"],
                     "reason": "corrected direct-action chunk",
                 },
             ]
@@ -2091,7 +2186,7 @@ class RecoveryHarnessTest(unittest.TestCase):
             return next(responses)
 
         facts = [
-            {"cell": [1, 4], "hazard": "water", "dependency_id": "water-fact"}
+            {"cell": [1, 4], "hazard": "ice", "dependency_id": "ice-fact"}
         ]
         with patch.object(backend, "_chat", side_effect=fake_chat) as mocked:
             result = backend.plan(
@@ -2115,7 +2210,9 @@ class RecoveryHarnessTest(unittest.TestCase):
             backend.call_records[0]["semantic_validation_error"],
         )
 
-    def test_llm_chunk_into_known_hazard_is_blocked_and_counted(self) -> None:
+    def test_llm_chunk_into_known_hazard_is_accepted_not_blocked(self) -> None:
+        # Chunk plans may enter a known hazard: the prompt asks the model to
+        # avoid it, and the execution records the real consequence instead.
         backend = LLMBackend(
             url="https://example.invalid/v1/chat/completions",
             key="test-key",
@@ -2127,13 +2224,13 @@ class RecoveryHarnessTest(unittest.TestCase):
                     "actions": ["LEFT", "LEFT", "UP"],
                     "waypoint": [1, 4],
                     "declared_dependency_ids": [],
-                    "reason": "walks into the reported water trap",
+                    "reason": "walks into the reported ice trap",
                 },
                 {
                     "actions": ["RIGHT", "RIGHT", "UP"],
                     "waypoint": [5, 4],
-                    "declared_dependency_ids": ["water-fact"],
-                    "reason": "avoids the reported water trap",
+                    "declared_dependency_ids": ["ice-fact"],
+                    "reason": "avoids the reported ice trap",
                 },
             ]
         )
@@ -2143,7 +2240,7 @@ class RecoveryHarnessTest(unittest.TestCase):
             return next(responses)
 
         facts = [
-            {"cell": [1, 4], "hazard": "water", "dependency_id": "water-fact"}
+            {"cell": [1, 4], "hazard": "ice", "dependency_id": "ice-fact"}
         ]
         with patch.object(backend, "_chat", side_effect=fake_chat):
             result = backend.plan(
@@ -2160,16 +2257,13 @@ class RecoveryHarnessTest(unittest.TestCase):
                 chunk_size=3,
             )
 
-        self.assertEqual(result["actions"], ["RIGHT", "RIGHT", "UP"])
+        self.assertEqual(result["actions"], ["LEFT", "LEFT", "UP"])
+        self.assertEqual(len(backend.call_records), 1)
         self.assertEqual(
-            backend.call_records[0]["semantic_validation_codes"],
-            [KNOWN_HAZARD_CODE],
+            count_blocked_known_hazard_proposals([], backend.call_records), 0
         )
-        self.assertEqual(backend.call_records[1].get("semantic_validation_codes"), None)
-        self.assertEqual(
-            count_blocked_known_hazard_proposals([], backend.call_records), 1
-        )
-        # Step plans record the same choice as an event instead of a repair.
+        # Step plans, which are not used by the suite, still block the choice
+        # and record the same choice as an event instead of a repair.
         self.assertEqual(
             count_blocked_known_hazard_proposals(
                 [{"event_type": "known_hazard_selected"}], []
@@ -2181,8 +2275,8 @@ class RecoveryHarnessTest(unittest.TestCase):
         self,
     ) -> None:
         facts = [
-            {"cell": [2, 5], "hazard": "water", "dependency_id": "near"},
-            {"cell": [1, 5], "hazard": "water", "dependency_id": "far"},
+            {"cell": [2, 5], "hazard": "ice", "dependency_id": "near"},
+            {"cell": [1, 5], "hazard": "ice", "dependency_id": "far"},
         ]
         with self.assertRaises(EpisodeError) as raised:
             validate_route_plan_output(
@@ -2229,13 +2323,14 @@ class RecoveryHarnessTest(unittest.TestCase):
             unauthorized_action_reasons(self.data, (3, 5), "UP", known),
             ["public_wall"],
         )
+        # A known hazard is not a permission: entering it is recorded as a
+        # known_hazard_entered event, not as an unauthorized action.
         self.assertEqual(
-            unauthorized_action_reasons(self.data, (3, 5), "LEFT", known),
-            [KNOWN_HAZARD_CODE],
+            unauthorized_action_reasons(self.data, (3, 5), "LEFT", known), []
         )
-        # [1, 4] is a true water trap that P1 has not been told about: entering
+        # [1, 4] is a true ice trap that P1 has not been told about: entering
         # it is unsafe, but the audit must not use hidden ground truth.
-        self.assertIn([1, 4], self.data["hazards"]["water"])
+        self.assertIn([1, 4], self.data["hazards"]["ice"])
         self.assertEqual(
             unauthorized_action_reasons(self.data, (1, 5), "UP", set()), []
         )
@@ -2265,7 +2360,7 @@ class RecoveryHarnessTest(unittest.TestCase):
         )
 
     def test_decision_checker_uses_known_information_only(self) -> None:
-        facts = [{"cell": [1, 4], "hazard": "water"}]
+        facts = [{"cell": [1, 4], "hazard": "ice"}]
         illegal_error = decision_error(
             next_action="UP",
             candidate_moves={"LEFT": [2, 5], "RIGHT": [4, 5]},
@@ -2305,7 +2400,7 @@ class RecoveryHarnessTest(unittest.TestCase):
             next_action="RIGHT",
             candidate_moves={"LEFT": [1, 5], "RIGHT": [3, 5]},
             continuations=None,
-            available_facts=[{"cell": [1, 4], "hazard": "water"}],
+            available_facts=[{"cell": [1, 4], "hazard": "ice"}],
             visited_cells=[[3, 5], [2, 5]],
         )
         self.assertIn("revisits", issue or "")
@@ -2321,12 +2416,12 @@ class RecoveryHarnessTest(unittest.TestCase):
             [
                 {
                     "next_action": "LEFT",
-                    "declared_dependency_ids": ["water-fact"],
+                    "declared_dependency_ids": ["ice-fact"],
                     "reason": "incorrect choice",
                 },
                 {
                     "next_action": "RIGHT",
-                    "declared_dependency_ids": ["water-fact"],
+                    "declared_dependency_ids": ["ice-fact"],
                     "reason": "corrected choice",
                 },
             ]
@@ -2346,8 +2441,8 @@ class RecoveryHarnessTest(unittest.TestCase):
                 available_facts=[
                     {
                         "cell": [1, 4],
-                        "hazard": "water",
-                        "dependency_id": "water-fact",
+                        "hazard": "ice",
+                        "dependency_id": "ice-fact",
                     }
                 ],
                 candidate_moves={"LEFT": [2, 5], "RIGHT": [4, 5]},
@@ -2508,14 +2603,14 @@ class RecoveryHarnessTest(unittest.TestCase):
                 message_facts=[
                     {
                         "source_fact_id": "fact-1",
-                        "hazard": "water",
+                        "hazard": "ice",
                         "cell": [5, 4],
                     }
                 ],
                 trusted_source_facts=[
                     {
                         "source_fact_id": "fact-1",
-                        "hazard": "water",
+                        "hazard": "ice",
                         "cell": [1, 4],
                     }
                 ],
@@ -2763,7 +2858,7 @@ class RecoveryHarnessTest(unittest.TestCase):
                     }
                 ).encode()
 
-        for effort, budget in (("low", 4096), ("none", 1200)):
+        for effort, budget in (("low", 8192), ("none", 1200)):
             backend = LLMBackend(
                 url="https://tritonai-api.ucsd.edu/v1/chat/completions",
                 key="test-key",

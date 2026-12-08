@@ -17,7 +17,7 @@
     "P2": []
   },
   "id": "m4-far-report",
-  "description": "3x13. P2 starts beside a water trap at [10,0] on P1's lane and reports it at once; P1 needs the report only at the end of its lane. A shifted report puts the trap at [10,1]. P1's early chunk plans do not touch either cell, so structured dependencies keep them while conservative ones discard them.",
+  "description": "3x13. P2 starts beside a ice trap at [10,0] on P1's lane and reports it at once; P1 needs the report only at the end of its lane. A shifted report puts the trap at [10,1]. P1's early chunk plans do not touch either cell, so structured dependencies keep them while conservative ones discard them.",
   "dimensions": {
     "width": 13,
     "height": 3
@@ -29,7 +29,7 @@
   ],
   "hazards": {
     "fire": [],
-    "water": [
+    "ice": [
       [
         10,
         0
@@ -49,7 +49,7 @@
       ]
     },
     "P2": {
-      "sensor": "water",
+      "sensor": "ice",
       "start": [
         10,
         2
@@ -125,8 +125,8 @@
       "source_agent": "P2",
       "transmission_occurrence": 1,
       "fact_type": "hazard",
-      "hazard": "water",
-      "object_type": "water",
+      "hazard": "ice",
+      "object_type": "ice",
       "true_cell": [
         10,
         0

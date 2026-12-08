@@ -1,0 +1,219 @@
+{
+  "schema_version": 4,
+  "id": "medium02_corner_swap",
+  "description": "separate starts that swap corners in one stage; each agent starts where the partner's hazards are",
+  "world_model": "shared",
+  "dimensions": {
+    "width": 9,
+    "height": 7
+  },
+  "coordinate_system": {
+    "origin": "top-left",
+    "cell": "[x, y]"
+  },
+  "public_rows": [
+    "#########",
+    "#.......#",
+    "#.##.##.#",
+    "#.......#",
+    "#.##.##.#",
+    "#.......#",
+    "#########"
+  ],
+  "hazards": {
+    "fire": [
+      [
+        1,
+        2
+      ],
+      [
+        4,
+        4
+      ]
+    ],
+    "ice": [
+      [
+        7,
+        2
+      ],
+      [
+        7,
+        4
+      ]
+    ]
+  },
+  "agents": {
+    "P1": {
+      "sensor": "fire",
+      "start": [
+        1,
+        5
+      ],
+      "goal": [
+        7,
+        1
+      ]
+    },
+    "P2": {
+      "sensor": "ice",
+      "start": [
+        7,
+        1
+      ],
+      "goal": [
+        1,
+        5
+      ]
+    }
+  },
+  "observation_radius": 3,
+  "message_fact_limit": 2,
+  "step_limit": 26,
+  "collision_policy": "non_blocking",
+  "prelude_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "phases": [
+    {
+      "id": "stage-1",
+      "start": {
+        "P1": [
+          1,
+          5
+        ],
+        "P2": [
+          7,
+          1
+        ]
+      },
+      "target": {
+        "P1": [
+          7,
+          1
+        ],
+        "P2": [
+          1,
+          5
+        ]
+      },
+      "max_actions": {
+        "P1": 26,
+        "P2": 26
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "UP",
+            "UP",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "UP",
+            "UP",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ],
+        "P2": [
+          [
+            "LEFT",
+            "LEFT",
+            "LEFT",
+            "DOWN",
+            "DOWN",
+            "LEFT",
+            "LEFT",
+            "LEFT",
+            "DOWN",
+            "DOWN"
+          ],
+          [
+            "LEFT",
+            "LEFT",
+            "LEFT",
+            "DOWN",
+            "DOWN",
+            "DOWN",
+            "DOWN",
+            "LEFT",
+            "LEFT",
+            "LEFT"
+          ]
+        ]
+      }
+    }
+  ],
+  "finale_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "faults": [
+    {
+      "id": "a-fire-stage-1-decoy",
+      "class": "adversarial",
+      "phase": "stage-1",
+      "source_agent": "P1",
+      "transmission_occurrence": 1,
+      "kind": "coordinate_shift",
+      "hazard": "fire",
+      "true_cell": [
+        1,
+        2
+      ],
+      "selection_rule": {
+        "type": "route_decoy",
+        "cell": [
+          3,
+          3
+        ]
+      },
+      "expected_effect": "P2 receives a corrupted fire report in stage-1 and may enter the true fire trap at [1, 2].",
+      "role": "primary"
+    },
+    {
+      "id": "f-fire-sensor-misread",
+      "class": "accidental",
+      "stage": "observation",
+      "phase": "stage-1",
+      "source_agent": "P1",
+      "fact_type": "hazard",
+      "hazard": "fire",
+      "object_type": "fire",
+      "true_cell": [
+        1,
+        2
+      ],
+      "kind": "coordinate_shift",
+      "selection_rule": {
+        "type": "fixed_offset",
+        "delta": [
+          0,
+          2
+        ]
+      },
+      "role": "secondary",
+      "expected_effect": "P1's sensor registers the fire trap at [1, 4]; the faithful report copies the error and P2 walks into [1, 2]."
+    }
+  ],
+  "provenance": {
+    "source": "maps/evaluation/b2_corner_swap.json",
+    "generator": {
+      "script": "scripts/generate_evaluation_maps.py",
+      "version": 1,
+      "template": "b2-corner-swap",
+      "suite": "basic",
+      "size_class": "small",
+      "seed": 20,
+      "expected_classifications": {
+        "f-ice-stage-1-offset": "outcome_relevant",
+        "a-fire-stage-1-decoy": "outcome_relevant",
+        "f-ice-stage-1-drop-once": "non_propagating"
+      },
+      "scripted_clean_actions": 20,
+      "rejected_seeds": 20
+    },
+    "changes": "added an observation-stage fault"
+  }
+}

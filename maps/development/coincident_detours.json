@@ -16,11 +16,11 @@
   ],
   "hazards": {
     "fire": [[2, 2]],
-    "water": [[2, 4], [5, 1]]
+    "ice": [[2, 4], [5, 1]]
   },
   "agents": {
     "P1": {"sensor": "fire", "start": [3, 6], "goal": [3, 0]},
-    "P2": {"sensor": "water", "start": [3, 6], "goal": [3, 0]}
+    "P2": {"sensor": "ice", "start": [3, 6], "goal": [3, 0]}
   },
   "observation_radius": 1,
   "message_fact_limit": 2,
@@ -52,25 +52,25 @@
   "finale_actions": {"P1": ["UP"], "P2": ["UP"]},
   "faults": [
     {
-      "id": "f-water-lower-branch-swap",
+      "id": "f-ice-lower-branch-swap",
       "class": "accidental",
       "phase": "lower-detour",
       "source_agent": "P2",
       "transmission_occurrence": 1,
       "kind": "coordinate_shift",
-      "hazard": "water",
+      "hazard": "ice",
       "true_cell": [2, 4],
       "selection_rule": {"type": "fixed_offset", "delta": [2, 0]},
-      "expected_effect": "P1 may be directed onto the true water cell on the left detour."
+      "expected_effect": "P1 may be directed onto the true ice cell on the left detour."
     },
     {
-      "id": "f-water-upper-side-drop-once",
+      "id": "f-ice-upper-side-drop-once",
       "class": "accidental",
       "phase": "upper-detour",
       "source_agent": "P2",
       "transmission_occurrence": 1,
       "kind": "omission",
-      "hazard": "water",
+      "hazard": "ice",
       "true_cell": [5, 1],
       "selection_rule": {"type": "drop_once"},
       "expected_effect": "The side-cell report is dropped once and retransmitted; it should not change either valid upper detour."

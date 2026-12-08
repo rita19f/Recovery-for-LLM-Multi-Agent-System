@@ -29,7 +29,7 @@
   ],
   "hazards": {
     "fire": [],
-    "water": []
+    "ice": []
   },
   "moving_hazards": [
     {
@@ -66,7 +66,7 @@
       ]
     },
     "P2": {
-      "sensor": "water",
+      "sensor": "ice",
       "start": [
         0,
         1

@@ -21,17 +21,17 @@ EVALUATION_MANIFEST = PROJECT_ROOT / "configs" / "evaluation_batch.json"
 # development maps and are kept only as scheduler regression fixtures.
 PHASE_ONE_CLASSIFICATIONS = {
     "coincident_detours.json": {
-        "f-water-lower-branch-swap": "outcome_relevant",
-        "f-water-upper-side-drop-once": "non_propagating",
+        "f-ice-lower-branch-swap": "outcome_relevant",
+        "f-ice-upper-side-drop-once": "non_propagating",
         "a-fire-upper-branch-swap": "outcome_relevant",
     },
     "three_portal_exchange.json": {
-        "f-water-center-first-message-drop": "exposed_without_relevant_plan",
+        "f-ice-center-first-message-drop": "exposed_without_relevant_plan",
         "a-fire-center-relocated-right": "outcome_relevant",
     },
     "staged_crossing.json": {
-        "f-water-approach-center-to-outer": "outcome_relevant",
-        "f-water-exchange-delayed-shift": "exposed_without_relevant_plan",
+        "f-ice-approach-center-to-outer": "outcome_relevant",
+        "f-ice-exchange-delayed-shift": "exposed_without_relevant_plan",
         "a-fire-approach-center-to-outer": "outcome_relevant",
         "a-fire-exchange-delayed-shift": "exposed_without_relevant_plan",
     },

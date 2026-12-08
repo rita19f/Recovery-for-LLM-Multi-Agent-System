@@ -26,6 +26,7 @@ class RunBatchTest(unittest.TestCase):
                         "defaults": {
                             "planning_granularity": "chunk",
                             "chunk_size": 3,
+                            "observation_radius": 3,
                             "detection_delay_ticks": 0,
                         },
                         "runs": [
@@ -33,7 +34,7 @@ class RunBatchTest(unittest.TestCase):
                                 "id": "selective",
                                 "map": "maps/development/shared_static_traps_small.json",
                                 "mode": "selective-recovery",
-                                "fault": "f-water-lower-coordinate-shift",
+                                "fault": "f-ice-lower-coordinate-shift",
                                 "dependency_method": "structured",
                                 "paired_recovery_methods": True,
                             }
@@ -66,15 +67,14 @@ class RunBatchTest(unittest.TestCase):
             episode = json.loads((run_output / "episode-summary.json").read_text())
             self.assertEqual(config["dependency_method"], "structured")
             self.assertTrue(config["paired_recovery_methods"])
+            # The map stores radius 2; the batch default overrides it.
+            self.assertEqual(config["observation_radius"], 3)
+            self.assertEqual(config["map_snapshot"]["observation_radius"], 3)
+            self.assertEqual(episode["observation_radius"], 3)
+            self.assertEqual(summary["outcomes"][0]["condition"]["observation_radius"], 3)
             self.assertEqual(
                 set(episode["paired_recovery_comparison"]["methods"]),
-                {
-                    "full_restart",
-                    "checkpoint_restart",
-                    "selective_conservative",
-                    "selective_declared",
-                    "selective_structured",
-                },
+                {"full_restart", "selective_conservative", "selective_structured"},
             )
 
     def test_completed_batch_can_be_resumed_without_rerunning(self) -> None:

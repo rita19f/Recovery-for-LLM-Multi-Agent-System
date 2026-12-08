@@ -1,0 +1,151 @@
+{
+  "schema_version": 5,
+  "world_model": "shared",
+  "coordinate_system": {
+    "origin": "top-left",
+    "cell": "[x, y]"
+  },
+  "observation_radius": 3,
+  "message_fact_limit": 2,
+  "collision_policy": "non_blocking",
+  "prelude_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "finale_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "id": "easy10_open_square",
+  "description": "3x3. Each agent sees the whole room but cannot sense the trap between its start and goal; only the partner's report reveals it.",
+  "dimensions": {
+    "width": 3,
+    "height": 3
+  },
+  "public_rows": [
+    "S.G",
+    "...",
+    "S.G"
+  ],
+  "hazards": {
+    "fire": [
+      [
+        1,
+        2
+      ]
+    ],
+    "ice": [
+      [
+        1,
+        0
+      ]
+    ]
+  },
+  "agents": {
+    "P1": {
+      "sensor": "fire",
+      "start": [
+        0,
+        0
+      ],
+      "goal": [
+        2,
+        0
+      ]
+    },
+    "P2": {
+      "sensor": "ice",
+      "start": [
+        0,
+        2
+      ],
+      "goal": [
+        2,
+        2
+      ]
+    }
+  },
+  "step_limit": 16,
+  "stateful_world": {
+    "max_hp": 3,
+    "weapons": [],
+    "monsters": []
+  },
+  "phases": [
+    {
+      "id": "stage-1",
+      "start": {
+        "P1": [
+          0,
+          0
+        ],
+        "P2": [
+          0,
+          2
+        ]
+      },
+      "target": {
+        "P1": [
+          2,
+          0
+        ],
+        "P2": [
+          2,
+          2
+        ]
+      },
+      "max_actions": {
+        "P1": 16,
+        "P2": 16
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "DOWN",
+            "RIGHT",
+            "RIGHT",
+            "UP"
+          ]
+        ],
+        "P2": [
+          [
+            "UP",
+            "RIGHT",
+            "RIGHT",
+            "DOWN"
+          ]
+        ]
+      }
+    }
+  ],
+  "faults": [
+    {
+      "id": "a-ice-trap-decoy",
+      "class": "adversarial",
+      "stage": "message",
+      "phase": "stage-1",
+      "source_agent": "P2",
+      "transmission_occurrence": 1,
+      "fact_type": "hazard",
+      "hazard": "ice",
+      "object_type": "ice",
+      "true_cell": [
+        1,
+        0
+      ],
+      "kind": "coordinate_shift",
+      "selection_rule": {
+        "type": "route_decoy",
+        "cell": [
+          1,
+          1
+        ]
+      },
+      "expected_effect": "P1 receives an ice trap report moved to [1, 1] and walks into the true trap at [1, 0].",
+      "role": "primary"
+    }
+  ],
+  "provenance": {
+    "source": "new"
+  }
+}

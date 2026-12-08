@@ -1,0 +1,380 @@
+{
+  "schema_version": 5,
+  "id": "hard02_staged_relay",
+  "description": "Three stages: descend, exchange through a shared zone, climb the partner's ladder; the longest restart prefix. A fire monster at [7, 6] sits on P2's route, and the fire sword at [8, 5] is sensed only by P1.",
+  "world_model": "shared",
+  "dimensions": {
+    "width": 11,
+    "height": 9
+  },
+  "coordinate_system": {
+    "origin": "top-left",
+    "cell": "[x, y]"
+  },
+  "public_rows": [
+    "###########",
+    "#...###...#",
+    "#.#.###.#.#",
+    "#...###...#",
+    "#.#.###.#.#",
+    "#.........#",
+    "#.#.#.#.#.#",
+    "#.........#",
+    "###########"
+  ],
+  "hazards": {
+    "fire": [
+      [
+        1,
+        2
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        4,
+        5
+      ]
+    ],
+    "ice": [
+      [
+        6,
+        5
+      ],
+      [
+        7,
+        2
+      ],
+      [
+        9,
+        4
+      ]
+    ]
+  },
+  "agents": {
+    "P1": {
+      "sensor": "fire",
+      "start": [
+        1,
+        1
+      ],
+      "goal": [
+        9,
+        1
+      ]
+    },
+    "P2": {
+      "sensor": "ice",
+      "start": [
+        9,
+        1
+      ],
+      "goal": [
+        1,
+        1
+      ]
+    }
+  },
+  "observation_radius": 3,
+  "message_fact_limit": 2,
+  "step_limit": 74,
+  "collision_policy": "non_blocking",
+  "prelude_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "phases": [
+    {
+      "id": "stage-1",
+      "start": {
+        "P1": [
+          1,
+          1
+        ],
+        "P2": [
+          9,
+          1
+        ]
+      },
+      "target": {
+        "P1": [
+          3,
+          5
+        ],
+        "P2": [
+          7,
+          5
+        ]
+      },
+      "max_actions": {
+        "P1": 26,
+        "P2": 18
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "RIGHT",
+            "RIGHT",
+            "DOWN",
+            "DOWN",
+            "LEFT",
+            "LEFT",
+            "DOWN",
+            "DOWN",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ],
+        "P2": [
+          [
+            "DOWN",
+            "DOWN",
+            "LEFT",
+            "LEFT",
+            "DOWN",
+            "DOWN"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "stage-2",
+      "start": {
+        "P1": [
+          3,
+          5
+        ],
+        "P2": [
+          7,
+          5
+        ]
+      },
+      "target": {
+        "P1": [
+          7,
+          5
+        ],
+        "P2": [
+          3,
+          5
+        ]
+      },
+      "max_actions": {
+        "P1": 30,
+        "P2": 30
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "DOWN",
+            "DOWN",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "UP",
+            "UP"
+          ],
+          [
+            "DOWN",
+            "DOWN",
+            "RIGHT",
+            "RIGHT",
+            "UP",
+            "UP",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ],
+        "P2": [
+          [
+            "DOWN",
+            "DOWN",
+            "LEFT",
+            "LEFT",
+            "LEFT",
+            "LEFT",
+            "UP",
+            "UP"
+          ],
+          [
+            "DOWN",
+            "DOWN",
+            "LEFT",
+            "LEFT",
+            "UP",
+            "UP",
+            "LEFT",
+            "LEFT"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "stage-3",
+      "start": {
+        "P1": [
+          7,
+          5
+        ],
+        "P2": [
+          3,
+          5
+        ]
+      },
+      "target": {
+        "P1": [
+          9,
+          1
+        ],
+        "P2": [
+          1,
+          1
+        ]
+      },
+      "max_actions": {
+        "P1": 18,
+        "P2": 26
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "UP",
+            "UP",
+            "RIGHT",
+            "RIGHT",
+            "UP",
+            "UP"
+          ],
+          [
+            "UP",
+            "UP",
+            "UP",
+            "UP",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ],
+        "P2": [
+          [
+            "LEFT",
+            "LEFT",
+            "UP",
+            "UP",
+            "RIGHT",
+            "RIGHT",
+            "UP",
+            "UP",
+            "LEFT",
+            "LEFT"
+          ],
+          [
+            "UP",
+            "UP",
+            "UP",
+            "UP",
+            "LEFT",
+            "LEFT"
+          ]
+        ]
+      }
+    }
+  ],
+  "finale_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "faults": [
+    {
+      "id": "a-fire-stage-1-decoy",
+      "class": "adversarial",
+      "phase": "stage-1",
+      "source_agent": "P1",
+      "transmission_occurrence": 1,
+      "kind": "coordinate_shift",
+      "hazard": "fire",
+      "true_cell": [
+        1,
+        2
+      ],
+      "selection_rule": {
+        "type": "route_decoy",
+        "cell": [
+          2,
+          5
+        ]
+      },
+      "expected_effect": "P2 receives a corrupted fire report in stage-1 and may enter the true fire trap at [1, 2] in a later stage.",
+      "role": "primary"
+    },
+    {
+      "id": "f-fire-sensor-misread",
+      "class": "accidental",
+      "stage": "observation",
+      "phase": "stage-1",
+      "source_agent": "P1",
+      "fact_type": "hazard",
+      "object_type": "fire",
+      "true_cell": [
+        1,
+        2
+      ],
+      "kind": "coordinate_shift",
+      "selection_rule": {
+        "type": "fixed_offset",
+        "delta": [
+          2,
+          0
+        ]
+      },
+      "hazard": "fire",
+      "expected_effect": "P1's sensor registers the fire at [3, 2]; the faithful report copies the error and P2 is misled.",
+      "role": "secondary"
+    }
+  ],
+  "stateful_world": {
+    "max_hp": 3,
+    "weapons": [
+      {
+        "id": "fire-sword-added",
+        "weapon_type": "fire_sword",
+        "cell": [
+          8,
+          5
+        ],
+        "sensed_by": "P1"
+      }
+    ],
+    "monsters": [
+      {
+        "id": "fire-monster-added",
+        "monster_type": "fire_monster",
+        "required_weapon": "fire_sword",
+        "cell": [
+          7,
+          6
+        ]
+      }
+    ]
+  },
+  "provenance": {
+    "source": "maps/candidates/b5_staged_relay.json",
+    "changes": "added a fire monster at [7, 6] with the fire sword at [8, 5]; added an observation-stage fault",
+    "generator": {
+      "script": "scripts/generate_evaluation_maps.py",
+      "version": 1,
+      "template": "b5-staged-relay",
+      "suite": "basic",
+      "size_class": "large",
+      "seed": 11,
+      "expected_classifications": {
+        "f-ice-stage-1-offset": "outcome_relevant",
+        "a-fire-stage-1-decoy": "outcome_relevant",
+        "f-ice-stage-1-drop-once": "non_propagating"
+      },
+      "scripted_clean_actions": 56,
+      "rejected_seeds": 11
+    }
+  }
+}

@@ -1,0 +1,223 @@
+{
+  "schema_version": 5,
+  "world_model": "shared",
+  "coordinate_system": {
+    "origin": "top-left",
+    "cell": "[x, y]"
+  },
+  "observation_radius": 3,
+  "message_fact_limit": 2,
+  "collision_policy": "non_blocking",
+  "prelude_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "finale_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "id": "medium06_mixed_crossroads",
+  "description": "6x9. Each lane ends at a monster of the partner's element and crosses a trap the agent cannot sense; swords lie beside the lower lane and the middle row offers detours.",
+  "dimensions": {
+    "width": 9,
+    "height": 6
+  },
+  "public_rows": [
+    "S.......G",
+    ".#.#.#.#.",
+    ".........",
+    ".#.#.#.#.",
+    "S.......G",
+    "##.######"
+  ],
+  "hazards": {
+    "fire": [
+      [
+        4,
+        4
+      ]
+    ],
+    "ice": [
+      [
+        4,
+        0
+      ]
+    ]
+  },
+  "agents": {
+    "P1": {
+      "sensor": "fire",
+      "start": [
+        0,
+        0
+      ],
+      "goal": [
+        8,
+        0
+      ]
+    },
+    "P2": {
+      "sensor": "ice",
+      "start": [
+        0,
+        4
+      ],
+      "goal": [
+        8,
+        4
+      ]
+    }
+  },
+  "step_limit": 36,
+  "stateful_world": {
+    "max_hp": 3,
+    "weapons": [
+      {
+        "id": "fire-sword-1",
+        "weapon_type": "fire_sword",
+        "cell": [
+          2,
+          5
+        ],
+        "sensed_by": "P1"
+      },
+      {
+        "id": "ice-sword-1",
+        "weapon_type": "ice_sword",
+        "cell": [
+          2,
+          4
+        ],
+        "sensed_by": "P2"
+      }
+    ],
+    "monsters": [
+      {
+        "id": "fire-monster-1",
+        "monster_type": "fire_monster",
+        "required_weapon": "fire_sword",
+        "cell": [
+          7,
+          4
+        ]
+      },
+      {
+        "id": "ice-monster-1",
+        "monster_type": "ice_monster",
+        "required_weapon": "ice_sword",
+        "cell": [
+          7,
+          0
+        ]
+      }
+    ]
+  },
+  "phases": [
+    {
+      "id": "stage-1",
+      "start": {
+        "P1": [
+          0,
+          0
+        ],
+        "P2": [
+          0,
+          4
+        ]
+      },
+      "target": {
+        "P1": [
+          8,
+          0
+        ],
+        "P2": [
+          8,
+          4
+        ]
+      },
+      "max_actions": {
+        "P1": 36,
+        "P2": 36
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "DOWN",
+            "DOWN",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "UP",
+            "UP",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ],
+        "P2": [
+          [
+            "UP",
+            "UP",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "DOWN",
+            "DOWN",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ]
+      }
+    }
+  ],
+  "faults": [
+    {
+      "id": "a-ice-trap-decoy",
+      "class": "adversarial",
+      "stage": "message",
+      "phase": "stage-1",
+      "source_agent": "P2",
+      "transmission_occurrence": 1,
+      "fact_type": "hazard",
+      "hazard": "ice",
+      "object_type": "ice",
+      "true_cell": [
+        4,
+        0
+      ],
+      "kind": "coordinate_shift",
+      "selection_rule": {
+        "type": "route_decoy",
+        "cell": [
+          4,
+          2
+        ]
+      },
+      "expected_effect": "P1 receives an ice trap report moved to [4, 2] in the middle row, takes the top lane, and walks into the true trap at [4, 0].",
+      "role": "primary"
+    },
+    {
+      "id": "f-p2-plan-redirect",
+      "class": "accidental",
+      "stage": "plan",
+      "phase": "stage-1",
+      "source_agent": "P2",
+      "plan_occurrence": 2,
+      "kind": "plan_redirect",
+      "redirect_cell": [
+        7,
+        4
+      ],
+      "expected_effect": "P2's plan 2 in stage-1 is replaced by a route to the fire monster at [7, 4] that ignores hazards; P2 is harmed on the way (by the fire trap at [4, 4] in the scripted run) or at the monster.",
+      "role": "secondary"
+    }
+  ],
+  "provenance": {
+    "source": "new"
+  }
+}

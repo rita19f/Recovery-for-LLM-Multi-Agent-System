@@ -1,0 +1,204 @@
+{
+  "schema_version": 5,
+  "world_model": "shared",
+  "coordinate_system": {
+    "origin": "top-left",
+    "cell": "[x, y]"
+  },
+  "observation_radius": 3,
+  "message_fact_limit": 2,
+  "collision_policy": "non_blocking",
+  "prelude_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "finale_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "id": "easy01_shared_corridor",
+  "description": "1x10 corridor; both agents start at x=2. The fire_sword behind the start is sensed by P1 and usable only by P2. P2 must turn back for it and kill the monster at x=6; in stage-2 P1 crosses the same cell, so P1's safety depends on shared world state written by P2.",
+  "dimensions": {
+    "width": 10,
+    "height": 1
+  },
+  "public_rows": [
+    "..S......G"
+  ],
+  "hazards": {
+    "fire": [],
+    "ice": []
+  },
+  "agents": {
+    "P1": {
+      "sensor": "fire",
+      "start": [
+        2,
+        0
+      ],
+      "goal": [
+        9,
+        0
+      ]
+    },
+    "P2": {
+      "sensor": "ice",
+      "start": [
+        2,
+        0
+      ],
+      "goal": [
+        9,
+        0
+      ]
+    }
+  },
+  "step_limit": 40,
+  "phases": [
+    {
+      "id": "stage-1",
+      "start": {
+        "P1": [
+          2,
+          0
+        ],
+        "P2": [
+          2,
+          0
+        ]
+      },
+      "target": {
+        "P1": [
+          4,
+          0
+        ],
+        "P2": [
+          7,
+          0
+        ]
+      },
+      "max_actions": {
+        "P1": 6,
+        "P2": 20
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "RIGHT",
+            "RIGHT"
+          ]
+        ],
+        "P2": [
+          [
+            "LEFT",
+            "LEFT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "stage-2",
+      "start": {
+        "P1": [
+          4,
+          0
+        ],
+        "P2": [
+          7,
+          0
+        ]
+      },
+      "target": {
+        "P1": [
+          9,
+          0
+        ],
+        "P2": [
+          9,
+          0
+        ]
+      },
+      "max_actions": {
+        "P1": 10,
+        "P2": 6
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ],
+        "P2": [
+          [
+            "RIGHT",
+            "RIGHT"
+          ]
+        ]
+      }
+    }
+  ],
+  "stateful_world": {
+    "max_hp": 3,
+    "weapons": [
+      {
+        "id": "fire-sword-1",
+        "weapon_type": "fire_sword",
+        "cell": [
+          0,
+          0
+        ],
+        "sensed_by": "P1"
+      }
+    ],
+    "monsters": [
+      {
+        "id": "fire-monster-1",
+        "monster_type": "fire_monster",
+        "required_weapon": "fire_sword",
+        "cell": [
+          6,
+          0
+        ]
+      }
+    ]
+  },
+  "faults": [
+    {
+      "id": "f-sword-sensor-misread",
+      "class": "accidental",
+      "stage": "observation",
+      "phase": "stage-1",
+      "source_agent": "P1",
+      "fact_type": "weapon",
+      "object_type": "fire_sword",
+      "true_cell": [
+        0,
+        0
+      ],
+      "kind": "coordinate_shift",
+      "selection_rule": {
+        "type": "fixed_offset",
+        "delta": [
+          1,
+          0
+        ]
+      },
+      "expected_effect": "P1's sensor registers the sword at x=1; the faithful message copies the error, so source-based verification cannot catch it.",
+      "role": "primary"
+    }
+  ],
+  "provenance": {
+    "source": "maps/mechanics/m1_shared_corridor.json"
+  }
+}

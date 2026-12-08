@@ -44,7 +44,7 @@ MAX_HP = 3
 PROBE_BUDGET = 80
 MAX_TRAP_DETOUR = 6
 PARTNER = {"P1": "P2", "P2": "P1"}
-SENSOR = {"P1": "fire", "P2": "water"}
+SENSOR = {"P1": "fire", "P2": "ice"}
 # Sensing does not imply use: each agent carries only the weapon its partner senses.
 CARRIED_WEAPON = {"P1": "ice_sword", "P2": "fire_sword"}
 WEAPON_SENSOR = {"fire_sword": "P1", "ice_sword": "P2"}
@@ -117,7 +117,7 @@ B1 = Template(
     stages=({"P1": (3, 3), "P2": (3, 3)}, {"P1": (3, 0), "P2": (3, 0)}),
     slot_groups=(
         SlotGroup("fire", ((1, 4), (3, 4), (5, 4), (1, 2), (3, 2), (5, 2)), 2),
-        SlotGroup("water", ((1, 4), (3, 4), (5, 4), (1, 2), (3, 2), (5, 2)), 2),
+        SlotGroup("ice", ((1, 4), (3, 4), (5, 4), (1, 2), (3, 2), (5, 2)), 2),
     ),
     report_stages=(0, 1),
 )
@@ -146,7 +146,7 @@ B2 = Template(
             2,
         ),
         SlotGroup(
-            "water",
+            "ice",
             ((1, 2), (4, 2), (7, 2), (1, 4), (4, 4), (7, 4), (3, 3), (5, 3)),
             2,
         ),
@@ -180,7 +180,7 @@ B4 = Template(
     # only learn them from a stage-1 report.
     slot_groups=(
         SlotGroup("fire", _LEFT_LADDER_9, 2),
-        SlotGroup("water", _RIGHT_LADDER_9, 2),
+        SlotGroup("ice", _RIGHT_LADDER_9, 2),
     ),
     cross_stage_faults=True,
     report_stages=(1,),
@@ -374,9 +374,9 @@ def build_map(
 ) -> dict[str, Any]:
     traps = {
         "fire": sorted(placement.get("fire", [])),
-        "water": sorted(placement.get("water", [])),
+        "ice": sorted(placement.get("ice", [])),
     }
-    all_traps = set(traps["fire"]) | set(traps["water"])
+    all_traps = set(traps["fire"]) | set(traps["ice"])
     phases = []
     for index, segment in enumerate(stage_segments(template)):
         starts, targets, routes, max_actions = {}, {}, {}, {}
@@ -544,7 +544,7 @@ def hazard_faults(
     template: Template, data: dict[str, Any], clean: dict[str, Any]
 ) -> tuple[list[dict[str, Any]], str | None]:
     traps = {kind: {tuple(cell) for cell in cells} for kind, cells in data["hazards"].items()}
-    all_traps = traps["fire"] | traps["water"]
+    all_traps = traps["fire"] | traps["ice"]
     segments = stage_segments(template)
 
     def relevant_traps(recipient: str) -> list[tuple[int, Cell]]:
@@ -822,7 +822,7 @@ def structural_checks(template: Template, data: dict[str, Any]) -> str | None:
     segments = stage_segments(template)
     if template.suite == "basic":
         traps = {kind: {tuple(cell) for cell in cells} for kind, cells in data["hazards"].items()}
-        all_traps = traps["fire"] | traps["water"]
+        all_traps = traps["fire"] | traps["ice"]
         stage_needs: dict[int, bool] = {}
         for agent in AGENTS:
             partner_kind = SENSOR[PARTNER[agent]]
@@ -1018,8 +1018,8 @@ def render(data: dict[str, Any]) -> str:
 
     for cell in data["hazards"]["fire"]:
         mark(cell, "F")
-    for cell in data["hazards"]["water"]:
-        mark(cell, "W")
+    for cell in data["hazards"]["ice"]:
+        mark(cell, "I")
     for weapon in data.get("stateful_world", {}).get("weapons", []):
         mark(weapon["cell"], "f" if weapon["weapon_type"] == "fire_sword" else "i")
     for monster in data.get("stateful_world", {}).get("monsters", []):

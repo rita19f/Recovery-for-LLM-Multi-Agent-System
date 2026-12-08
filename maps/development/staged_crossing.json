@@ -18,11 +18,11 @@
   ],
   "hazards": {
     "fire": [[6, 7], [6, 2]],
-    "water": [[4, 7], [4, 2]]
+    "ice": [[4, 7], [4, 2]]
   },
   "agents": {
     "P1": {"sensor": "fire", "start": [3, 8], "goal": [3, 0]},
-    "P2": {"sensor": "water", "start": [7, 8], "goal": [7, 0]}
+    "P2": {"sensor": "ice", "start": [7, 8], "goal": [7, 0]}
   },
   "observation_radius": 3,
   "message_fact_limit": 2,
@@ -80,25 +80,25 @@
   "finale_actions": {"P1": [], "P2": []},
   "faults": [
     {
-      "id": "f-water-approach-center-to-outer",
+      "id": "f-ice-approach-center-to-outer",
       "class": "accidental",
       "phase": "lower-approach",
       "source_agent": "P2",
       "transmission_occurrence": 1,
       "kind": "coordinate_shift",
-      "hazard": "water",
+      "hazard": "ice",
       "true_cell": [4, 7],
       "selection_rule": {"type": "fixed_offset", "delta": [-3, -1]},
-      "expected_effect": "P1 may prefer the center portal and trigger the relocated water hazard."
+      "expected_effect": "P1 may prefer the center portal and trigger the relocated ice hazard."
     },
     {
-      "id": "f-water-exchange-delayed-shift",
+      "id": "f-ice-exchange-delayed-shift",
       "class": "accidental",
       "phase": "side-exchange",
       "source_agent": "P2",
       "transmission_occurrence": 1,
       "kind": "coordinate_shift",
-      "hazard": "water",
+      "hazard": "ice",
       "true_cell": [4, 2],
       "selection_rule": {"type": "fixed_offset", "delta": [-3, 0]},
       "expected_effect": "This late report is exposed to planning but should arrive after P1 has already committed to a safe continuation."

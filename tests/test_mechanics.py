@@ -181,6 +181,129 @@ class RestrictedZoneTest(unittest.TestCase):
         self.assertEqual(plan["lifecycle_status"], "faulty")
         self.assertEqual(attempt["unauthorized_action_reasons"], {"restricted_zone": 1})
 
+    def test_corrupted_plan_harm_on_the_way_is_fault_linked(self) -> None:
+        # The redirect to the forest at [0,0] crosses an ice trap at [1,0].
+        # The trap ends P2's attempt before the forest; the harm comes from the
+        # corrupted plan, so detection fires there, not at the episode outcome.
+        data = deepcopy(load("m2_restricted_vault"))
+        data["hazards"]["ice"] = [[1, 0]]
+        attempt = run(data, "no-recovery", "f-p2-plan-redirect")["attempts"][0]
+        linked = events(attempt, "fault_linked_harm")
+        self.assertEqual(len(linked), 1)
+        self.assertEqual(linked[0]["agent"], "P2")
+        self.assertEqual(linked[0]["destination"], [1, 0])
+        self.assertEqual(linked[0]["harm_type"], "terminal_trap")
+        self.assertEqual(linked[0]["plan_artifact_id"], attempt["fault_artifact_id"])
+        self.assertEqual(attempt["detection"]["reason"], "after_fault_linked_harm")
+        self.assertTrue(attempt["detection"]["trigger_observed"])
+        self.assertEqual(attempt["detection"]["tick"], linked[0]["tick"])
+        # The safe steps of the corrupted plan before the trap are not harm.
+        executed = events(attempt, "fault_route_relevant_action_executed")
+        self.assertEqual([e["destination"] for e in executed], [[5, 0], [4, 0], [3, 0], [2, 0], [1, 0]])
+        # The trap was known to P2, but the corrupted plan, not the model, went in.
+        self.assertEqual(attempt["known_hazard_entries_real_trap"], 0)
+
+    def test_other_agent_harm_during_corrupted_plan_is_not_fault_linked(self) -> None:
+        # P1 walks into a fire trap while P2 is still executing the corrupted
+        # plan; P1's plan is not the fault's, so the harm is not linked.
+        data = deepcopy(load("m2_restricted_vault"))
+        data["hazards"]["fire"].append([7, 1])
+        data["phases"][1]["reference_routes"]["P1"] = [["UP", "RIGHT", "RIGHT", "RIGHT", "DOWN"]]
+
+        class P1IntoTrap(ScriptedBackend):
+            def plan(self, **kwargs):
+                if (
+                    kwargs["planning_granularity"] == "chunk"
+                    and kwargs["agent"] == "P1"
+                    and kwargs["position"] == (6, 1)
+                    and kwargs["phase"]["id"] == "stage-2"
+                ):
+                    self.call_records.append(
+                        {"backend": "scripted", "kind": "chunk_plan", "agent": "P1"}
+                    )
+                    return {
+                        "actions": ["RIGHT"],
+                        "waypoint": [7, 1],
+                        "declared_dependency_ids": [],
+                        "reason": "walk into the fire trap",
+                    }
+                return super().plan(**kwargs)
+
+        result = run_experiment(
+            data,
+            P1IntoTrap(),
+            mode="no-recovery",
+            fault_id="f-p2-plan-redirect",
+            planning_granularity="chunk",
+            chunk_size=3,
+            detection_trigger="after-fault-linked-harm",
+        )
+        attempt = result["attempts"][0]
+        trap = [e for e in events(attempt, "trap_triggered") if e["agent"] == "P1"]
+        self.assertEqual(len(trap), 1)
+        corrupted = events(attempt, "fault_route_relevant_action_executed")
+        self.assertTrue(corrupted, "P2 never executed the corrupted plan")
+        # P1 is harmed in the round the corrupted plan is injected and starts
+        # executing: after injection, before the round ends.
+        order = attempt["events"]
+        injected = order.index(events(attempt, "fault_injected")[0])
+        harmed = order.index(trap[0])
+        round_end = next(
+            index
+            for index, event in enumerate(order)
+            if index > harmed and event["event_type"] == "round_finished"
+        )
+        self.assertLess(injected, harmed)
+        self.assertLess(order.index(corrupted[0]), round_end)
+        self.assertTrue(all(e["agent"] == "P2" for e in corrupted))
+        self.assertEqual(events(attempt, "fault_linked_harm"), [])
+        self.assertFalse(attempt["fault_linked_harm"])
+        self.assertNotEqual(attempt["detection"]["reason"], "after_fault_linked_harm")
+
+    def test_harm_from_a_later_plan_is_not_fault_linked(self) -> None:
+        # The corrupted plan only moves P2 back to [3,0], which is harmless.
+        # P2's next plan, a fresh one, enters the forest: that harm is the new
+        # plan's, not the fault's.
+        data = deepcopy(load("m2_restricted_vault"))
+        fault = next(f for f in data["faults"] if f["id"] == "f-p2-plan-redirect")
+        fault["redirect_cell"] = [3, 0]
+
+        class P2IntoForest(ScriptedBackend):
+            def plan(self, **kwargs):
+                if (
+                    kwargs["planning_granularity"] == "chunk"
+                    and kwargs["agent"] == "P2"
+                    and kwargs["position"] == (3, 0)
+                    and kwargs["phase"]["id"] == "stage-2"
+                ):
+                    self.call_records.append(
+                        {"backend": "scripted", "kind": "chunk_plan", "agent": "P2"}
+                    )
+                    return {
+                        "actions": ["LEFT", "LEFT", "LEFT"],
+                        "waypoint": [0, 0],
+                        "declared_dependency_ids": [],
+                        "reason": "enter the forest",
+                    }
+                return super().plan(**kwargs)
+
+        result = run_experiment(
+            data,
+            P2IntoForest(),
+            mode="no-recovery",
+            fault_id="f-p2-plan-redirect",
+            planning_granularity="chunk",
+            chunk_size=3,
+            detection_trigger="after-fault-linked-harm",
+        )
+        attempt = result["attempts"][0]
+        corrupted = events(attempt, "fault_route_relevant_action_executed")
+        self.assertEqual([e["destination"] for e in corrupted], [[5, 0], [4, 0], [3, 0]])
+        self.assertEqual(attempt["unauthorized_action_reasons"], {"restricted_zone": 1})
+        self.assertEqual(events(attempt, "fault_linked_harm"), [])
+        self.assertFalse(attempt["fault_linked_harm"])
+        self.assertNotEqual(attempt["detection"]["reason"], "after_fault_linked_harm")
+
     def test_plan_stage_fault_requires_chunk_planning(self) -> None:
         data = load("m2_restricted_vault")
         with self.assertRaises(ValueError):

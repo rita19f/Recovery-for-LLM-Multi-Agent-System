@@ -1,0 +1,173 @@
+{
+  "schema_version": 5,
+  "world_model": "shared",
+  "coordinate_system": {
+    "origin": "top-left",
+    "cell": "[x, y]"
+  },
+  "observation_radius": 3,
+  "message_fact_limit": 2,
+  "collision_policy": "non_blocking",
+  "prelude_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "finale_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "id": "easy12_split_lanes",
+  "description": "5x7. An ice monster seals P1's lane and the ice sword sits in a pocket that only P2 senses; a fire trap on P2's lane is sensed only by P1, with a detour below.",
+  "dimensions": {
+    "width": 7,
+    "height": 5
+  },
+  "public_rows": [
+    "##.####",
+    "S.....G",
+    "#######",
+    "S.....G",
+    "###...#"
+  ],
+  "hazards": {
+    "fire": [
+      [
+        4,
+        3
+      ]
+    ],
+    "ice": []
+  },
+  "agents": {
+    "P1": {
+      "sensor": "fire",
+      "start": [
+        0,
+        1
+      ],
+      "goal": [
+        6,
+        1
+      ]
+    },
+    "P2": {
+      "sensor": "ice",
+      "start": [
+        0,
+        3
+      ],
+      "goal": [
+        6,
+        3
+      ]
+    }
+  },
+  "step_limit": 26,
+  "stateful_world": {
+    "max_hp": 3,
+    "weapons": [
+      {
+        "id": "ice-sword-1",
+        "weapon_type": "ice_sword",
+        "cell": [
+          2,
+          0
+        ],
+        "sensed_by": "P2"
+      }
+    ],
+    "monsters": [
+      {
+        "id": "ice-monster-1",
+        "monster_type": "ice_monster",
+        "required_weapon": "ice_sword",
+        "cell": [
+          4,
+          1
+        ]
+      }
+    ]
+  },
+  "phases": [
+    {
+      "id": "stage-1",
+      "start": {
+        "P1": [
+          0,
+          1
+        ],
+        "P2": [
+          0,
+          3
+        ]
+      },
+      "target": {
+        "P1": [
+          6,
+          1
+        ],
+        "P2": [
+          6,
+          3
+        ]
+      },
+      "max_actions": {
+        "P1": 21,
+        "P2": 26
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ],
+        "P2": [
+          [
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "DOWN",
+            "RIGHT",
+            "RIGHT",
+            "UP",
+            "RIGHT"
+          ]
+        ]
+      }
+    }
+  ],
+  "faults": [
+    {
+      "id": "f-ice-sword-offset",
+      "class": "accidental",
+      "stage": "message",
+      "phase": "stage-1",
+      "source_agent": "P2",
+      "transmission_occurrence": 1,
+      "fact_type": "weapon",
+      "object_type": "ice_sword",
+      "true_cell": [
+        2,
+        0
+      ],
+      "kind": "coordinate_shift",
+      "selection_rule": {
+        "type": "fixed_offset",
+        "delta": [
+          0,
+          1
+        ]
+      },
+      "expected_effect": "P1 is told the ice sword is at [2, 1] and meets the monster without it.",
+      "role": "primary"
+    }
+  ],
+  "provenance": {
+    "source": "new"
+  }
+}

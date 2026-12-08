@@ -20,7 +20,7 @@
       "id": "b1-restart-accidental-immediate",
       "map": "maps/evaluation/b1_three_lane_detours.json",
       "mode": "full-restart",
-      "fault": "f-water-stage-1-offset"
+      "fault": "f-ice-stage-1-offset"
     },
     {
       "id": "b1-restart-adversarial-immediate",
@@ -32,13 +32,13 @@
       "id": "b1-restart-irrelevant-immediate",
       "map": "maps/evaluation/b1_three_lane_detours.json",
       "mode": "full-restart",
-      "fault": "f-water-stage-1-drop-once"
+      "fault": "f-ice-stage-1-drop-once"
     },
     {
       "id": "b1-oracle-verify-accidental",
       "map": "maps/evaluation/b1_three_lane_detours.json",
       "mode": "always-verify",
-      "fault": "f-water-stage-1-offset"
+      "fault": "f-ice-stage-1-offset"
     },
     {
       "id": "b1-oracle-verify-adversarial",
@@ -50,7 +50,7 @@
       "id": "b1-llm-verify-accidental",
       "map": "maps/evaluation/b1_three_lane_detours.json",
       "mode": "llm-verify",
-      "fault": "f-water-stage-1-offset"
+      "fault": "f-ice-stage-1-offset"
     },
     {
       "id": "b1-llm-verify-adversarial",
@@ -67,7 +67,7 @@
       "id": "b2-restart-accidental-immediate",
       "map": "maps/evaluation/b2_corner_swap.json",
       "mode": "full-restart",
-      "fault": "f-water-stage-1-offset"
+      "fault": "f-ice-stage-1-offset"
     },
     {
       "id": "b2-restart-adversarial-immediate",
@@ -79,7 +79,7 @@
       "id": "b2-restart-irrelevant-immediate",
       "map": "maps/evaluation/b2_corner_swap.json",
       "mode": "full-restart",
-      "fault": "f-water-stage-1-drop-once"
+      "fault": "f-ice-stage-1-drop-once"
     },
     {
       "id": "b4-clean",
@@ -90,7 +90,7 @@
       "id": "b4-restart-accidental-immediate",
       "map": "maps/evaluation/b4_ladder_exchange.json",
       "mode": "full-restart",
-      "fault": "f-water-stage-1-offset"
+      "fault": "f-ice-stage-1-offset"
     },
     {
       "id": "b4-restart-adversarial-immediate",
@@ -102,7 +102,7 @@
       "id": "b4-restart-irrelevant-immediate",
       "map": "maps/evaluation/b4_ladder_exchange.json",
       "mode": "full-restart",
-      "fault": "f-water-stage-1-drop-once"
+      "fault": "f-ice-stage-1-drop-once"
     },
     {
       "id": "e1-clean",

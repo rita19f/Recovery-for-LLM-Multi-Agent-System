@@ -24,7 +24,7 @@
   ],
   "hazards": {
     "fire": [],
-    "water": []
+    "ice": []
   },
   "agents": {
     "P1": {
@@ -39,7 +39,7 @@
       ]
     },
     "P2": {
-      "sensor": "water",
+      "sensor": "ice",
       "start": [
         7,
         1

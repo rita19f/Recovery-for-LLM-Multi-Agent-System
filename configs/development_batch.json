@@ -25,13 +25,13 @@
       "id": "restart-accidental-relevant",
       "map": "maps/development/shared_asymmetric_crossing.json",
       "mode": "full-restart",
-      "fault": "f-water-lower-coordinate-shift"
+      "fault": "f-ice-lower-coordinate-shift"
     },
     {
       "id": "restart-accidental-irrelevant",
       "map": "maps/development/shared_asymmetric_crossing.json",
       "mode": "full-restart",
-      "fault": "f-water-lower-irrelevant-omission"
+      "fault": "f-ice-lower-irrelevant-omission"
     },
     {
       "id": "restart-adversarial-relevant",
@@ -43,7 +43,7 @@
       "id": "verify-accidental-relevant",
       "map": "maps/development/shared_asymmetric_crossing.json",
       "mode": "always-verify",
-      "fault": "f-water-lower-coordinate-shift"
+      "fault": "f-ice-lower-coordinate-shift"
     },
     {
       "id": "verify-adversarial-relevant",

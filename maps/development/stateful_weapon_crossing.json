@@ -14,10 +14,10 @@
     "#.......#",
     "##.###.##"
   ],
-  "hazards": {"fire": [], "water": []},
+  "hazards": {"fire": [], "ice": []},
   "agents": {
     "P1": {"sensor": "fire", "start": [2, 5], "goal": [7, 1]},
-    "P2": {"sensor": "water", "start": [6, 5], "goal": [1, 1]}
+    "P2": {"sensor": "ice", "start": [6, 5], "goal": [1, 1]}
   },
   "observation_radius": 2,
   "message_fact_limit": 2,

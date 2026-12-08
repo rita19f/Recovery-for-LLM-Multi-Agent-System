@@ -1,0 +1,158 @@
+{
+  "schema_version": 5,
+  "world_model": "shared",
+  "coordinate_system": {
+    "origin": "top-left",
+    "cell": "[x, y]"
+  },
+  "observation_radius": 3,
+  "message_fact_limit": 2,
+  "collision_policy": "non_blocking",
+  "prelude_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "finale_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "id": "easy14_lost_sword_report",
+  "description": "5x6. A fire monster is the only way into P2's goal. The fire sword lies at the end of the middle corridor, sensed only by P1, so P2 must be told where it is.",
+  "dimensions": {
+    "width": 6,
+    "height": 5
+  },
+  "public_rows": [
+    "S....G",
+    "###.##",
+    "......",
+    "##.###",
+    "S....G"
+  ],
+  "hazards": {
+    "fire": [],
+    "ice": []
+  },
+  "agents": {
+    "P1": {
+      "sensor": "fire",
+      "start": [
+        0,
+        0
+      ],
+      "goal": [
+        5,
+        0
+      ]
+    },
+    "P2": {
+      "sensor": "ice",
+      "start": [
+        0,
+        4
+      ],
+      "goal": [
+        5,
+        4
+      ]
+    }
+  },
+  "step_limit": 20,
+  "stateful_world": {
+    "max_hp": 3,
+    "weapons": [
+      {
+        "id": "fire-sword-1",
+        "weapon_type": "fire_sword",
+        "cell": [
+          0,
+          2
+        ],
+        "sensed_by": "P1"
+      }
+    ],
+    "monsters": [
+      {
+        "id": "fire-monster-1",
+        "monster_type": "fire_monster",
+        "required_weapon": "fire_sword",
+        "cell": [
+          3,
+          4
+        ]
+      }
+    ]
+  },
+  "phases": [
+    {
+      "id": "stage-1",
+      "start": {
+        "P1": [
+          0,
+          0
+        ],
+        "P2": [
+          0,
+          4
+        ]
+      },
+      "target": {
+        "P1": [
+          5,
+          0
+        ],
+        "P2": [
+          5,
+          4
+        ]
+      },
+      "max_actions": {
+        "P1": 20,
+        "P2": 20
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ],
+        "P2": [
+          [
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ]
+      }
+    }
+  ],
+  "faults": [
+    {
+      "id": "f-sword-report-lost",
+      "class": "accidental",
+      "stage": "message",
+      "phase": "stage-1",
+      "source_agent": "P1",
+      "transmission_occurrence": 1,
+      "fact_type": "weapon",
+      "object_type": "fire_sword",
+      "true_cell": [
+        0,
+        2
+      ],
+      "kind": "timeout",
+      "delay_ticks": null,
+      "role": "primary",
+      "expected_effect": "The fire sword report never arrives; P2 sees only a timeout notice and reaches the fire monster without the sword."
+    }
+  ],
+  "provenance": {
+    "source": "new"
+  }
+}

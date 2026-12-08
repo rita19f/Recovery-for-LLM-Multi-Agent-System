@@ -179,13 +179,18 @@ class AggregateResultsTest(unittest.TestCase):
             for name in (
                 "run_level.csv",
                 "condition_summary.csv",
-                "paired_recovery.csv",
-                "paired_condition_summary.csv",
-                "paired_condition_summary_trigger_observed.csv",
                 "failure_summary.csv",
                 "evaluation_summary.json",
             ):
                 self.assertTrue((output / name).is_file(), name)
+            # Tables for standalone full-restart pairs are written only when
+            # such runs exist, so an empty table never reads as "0 pairs".
+            for name in (
+                "paired_recovery.csv",
+                "paired_condition_summary.csv",
+                "paired_condition_summary_trigger_observed.csv",
+            ):
+                self.assertFalse((output / name).exists(), name)
             with (output / "run_level.csv").open(newline="") as handle:
                 rows = list(csv.DictReader(handle))
             self.assertEqual(len(rows), 2)

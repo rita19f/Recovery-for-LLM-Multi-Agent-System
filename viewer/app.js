@@ -29,7 +29,8 @@
   const cellKey = (cell) => Array.isArray(cell) ? cell.join(",") : "";
   const ICON_PATHS = {
     fire: "/icons/fire-trap.svg",
-    water: "/icons/water-trap.svg",
+    ice: "/icons/ice-trap.svg",
+    water: "/icons/ice-trap.svg", // archived logs
     fire_sword: "/icons/fire-sword.svg",
     ice_sword: "/icons/ice-sword.svg",
     fire_monster: "/icons/fire-monster.svg",
@@ -37,7 +38,8 @@
   };
   const DISPLAY_NAMES = {
     fire: "fire trap",
-    water: "water trap",
+    ice: "ice trap",
+    water: "ice trap", // archived logs
     fire_sword: "fire sword",
     ice_sword: "ice sword",
     fire_monster: "fire monster",
@@ -721,8 +723,8 @@
       ? "Both agents · hazards, weapons, monsters"
       : state.data.map.stateful_world ? "Fire + fire-sword sensor" : "Fire sensor";
     el("map-subtitle-p2").textContent = state.data.map.stateful_world
-      ? "Water + ice-sword sensor"
-      : "Water sensor";
+      ? "Ice + ice-sword sensor"
+      : "Ice sensor";
     renderMap("P1", replay);
     renderMap("P2", replay);
     renderInspector(replay, event);

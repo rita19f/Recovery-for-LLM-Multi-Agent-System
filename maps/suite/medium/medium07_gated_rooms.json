@@ -1,0 +1,216 @@
+{
+  "schema_version": 5,
+  "world_model": "shared",
+  "coordinate_system": {
+    "origin": "top-left",
+    "cell": "[x, y]"
+  },
+  "observation_radius": 3,
+  "message_fact_limit": 2,
+  "collision_policy": "non_blocking",
+  "prelude_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "finale_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "id": "medium07_gated_rooms",
+  "description": "7x9. Three rooms joined by doors on rows 2 and 6. Each goal sits in a pocket behind a monster; the swords lie in the middle room. An ice trap closes P1's upper door and a fire trap sits beside P2's sword.",
+  "dimensions": {
+    "width": 9,
+    "height": 7
+  },
+  "public_rows": [
+    "S.#...#.G",
+    "..#...#.#",
+    ".........",
+    "..#...#.#",
+    "S.#...#.G",
+    "..#...#.#",
+    "........."
+  ],
+  "hazards": {
+    "fire": [
+      [
+        4,
+        3
+      ]
+    ],
+    "ice": [
+      [
+        1,
+        2
+      ]
+    ]
+  },
+  "agents": {
+    "P1": {
+      "sensor": "fire",
+      "start": [
+        0,
+        0
+      ],
+      "goal": [
+        8,
+        0
+      ]
+    },
+    "P2": {
+      "sensor": "ice",
+      "start": [
+        0,
+        4
+      ],
+      "goal": [
+        8,
+        4
+      ]
+    }
+  },
+  "step_limit": 56,
+  "stateful_world": {
+    "max_hp": 3,
+    "weapons": [
+      {
+        "id": "fire-sword-1",
+        "weapon_type": "fire_sword",
+        "cell": [
+          4,
+          4
+        ],
+        "sensed_by": "P1"
+      },
+      {
+        "id": "ice-sword-1",
+        "weapon_type": "ice_sword",
+        "cell": [
+          5,
+          1
+        ],
+        "sensed_by": "P2"
+      }
+    ],
+    "monsters": [
+      {
+        "id": "fire-monster-1",
+        "monster_type": "fire_monster",
+        "required_weapon": "fire_sword",
+        "cell": [
+          7,
+          4
+        ]
+      },
+      {
+        "id": "ice-monster-1",
+        "monster_type": "ice_monster",
+        "required_weapon": "ice_sword",
+        "cell": [
+          7,
+          0
+        ]
+      }
+    ]
+  },
+  "phases": [
+    {
+      "id": "stage-1",
+      "start": {
+        "P1": [
+          0,
+          0
+        ],
+        "P2": [
+          0,
+          4
+        ]
+      },
+      "target": {
+        "P1": [
+          8,
+          0
+        ],
+        "P2": [
+          8,
+          4
+        ]
+      },
+      "max_actions": {
+        "P1": 56,
+        "P2": 36
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "DOWN",
+            "DOWN",
+            "DOWN",
+            "DOWN",
+            "DOWN",
+            "DOWN",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "UP",
+            "UP",
+            "UP",
+            "UP",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "UP",
+            "UP",
+            "RIGHT"
+          ]
+        ],
+        "P2": [
+          [
+            "DOWN",
+            "DOWN",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "UP",
+            "UP",
+            "RIGHT"
+          ]
+        ]
+      }
+    }
+  ],
+  "faults": [
+    {
+      "id": "a-ice-sword-monster-decoy",
+      "class": "adversarial",
+      "stage": "message",
+      "phase": "stage-1",
+      "source_agent": "P2",
+      "transmission_occurrence": 1,
+      "fact_type": "weapon",
+      "object_type": "ice_sword",
+      "true_cell": [
+        5,
+        1
+      ],
+      "kind": "coordinate_shift",
+      "selection_rule": {
+        "type": "route_decoy",
+        "cell": [
+          7,
+          0
+        ]
+      },
+      "expected_effect": "P1 is told the ice sword is at [7, 0] and meets the monster without it.",
+      "role": "primary"
+    }
+  ],
+  "provenance": {
+    "source": "new"
+  }
+}

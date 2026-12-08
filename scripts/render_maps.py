@@ -14,15 +14,16 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MAP_SETS = (
-    ("Evaluation maps", "maps/evaluation"),
-    ("Mechanism maps", "maps/mechanics"),
+    ("Easy maps", "maps/suite/easy"),
+    ("Medium maps", "maps/suite/medium"),
+    ("Hard maps", "maps/suite/hard"),
 )
 CELL = 40
 PAD = 26
 MOVES = {"UP": (0, -1), "DOWN": (0, 1), "LEFT": (-1, 0), "RIGHT": (1, 0)}
 AGENT_COLOR = {"P1": "#c2410c", "P2": "#1d4ed8"}
-HAZARD_FILL = {"fire": "#fdba74", "water": "#93c5fd"}
-HAZARD_TEXT = {"fire": "#9a3412", "water": "#1e40af"}
+HAZARD_FILL = {"fire": "#fdba74", "ice": "#93c5fd"}
+HAZARD_TEXT = {"fire": "#9a3412", "ice": "#1e40af"}
 WEAPON_COLOR = {"fire_sword": "#ea580c", "ice_sword": "#0891b2"}
 FAULT_COLOR = "#7c3aed"
 
@@ -69,9 +70,11 @@ def render_svg(data: dict) -> str:
         f'<svg viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
         'xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif, system-ui">',
         "<defs>"
-        '<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" '
-        'patternTransform="rotate(45)"><rect width="6" height="6" fill="#ede9fe"/>'
-        '<line x1="0" y1="0" x2="0" y2="6" stroke="#8b5cf6" stroke-width="2"/></pattern>'
+        # Restricted cells are a mysterious forest: small trees on pale green.
+        '<pattern id="forest" width="13" height="13" patternUnits="userSpaceOnUse">'
+        '<rect width="13" height="13" fill="#dcfce7"/>'
+        '<path d="M6.5 1.5 L10.5 8.5 L2.5 8.5 Z" fill="#15803d"/>'
+        '<rect x="5.8" y="8.5" width="1.4" height="3" fill="#78350f"/></pattern>'
         f'<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" '
         f'markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" '
         f'fill="{FAULT_COLOR}"/></marker>'
@@ -96,17 +99,21 @@ def render_svg(data: dict) -> str:
                 f'<rect x="{PAD + x * CELL}" y="{PAD + y * CELL}" width="{CELL}" '
                 f'height="{CELL}" fill="{fill}" stroke="#e2e8f0"/>'
             )
-    # Restricted cells (union over agents, labelled with who may not enter).
+    # Mysterious forest (restricted cells, labelled with who may not enter).
     restricted: dict[tuple[int, int], list[str]] = {}
     for agent, cells in (data.get("restricted_cells") or {}).items():
         for cell in cells:
             restricted.setdefault(tuple(cell), []).append(agent)
     for (x, y), agents in restricted.items():
+        label = "no " + "+".join(sorted(agents))
         out.append(
             f'<rect x="{PAD + x * CELL}" y="{PAD + y * CELL}" width="{CELL}" '
-            f'height="{CELL}" fill="url(#hatch)" stroke="#8b5cf6"/>'
+            f'height="{CELL}" fill="url(#forest)" stroke="#15803d"/>'
+            f'<rect x="{PAD + x * CELL + 1}" y="{PAD + y * CELL + 1}" '
+            f'width="{min(CELL - 2, 8 + 4.6 * len(label))}" height="10" '
+            f'rx="2" fill="#ffffff" fill-opacity="0.85"/>'
             f'<text x="{PAD + x * CELL + 3}" y="{PAD + y * CELL + 9}" '
-            f'font-size="8" fill="#5b21b6">no {"+".join(sorted(agents))}</text>'
+            f'font-size="8" fill="#14532d">{label}</text>'
         )
     # Static traps.
     for hazard, cells in (data.get("hazards") or {}).items():
@@ -250,6 +257,7 @@ def fault_rows(data: dict) -> str:
             "<tr>"
             f"<td class=tag>f{index}</td>"
             f"<td><code>{esc(fault['id'])}</code></td>"
+            f"<td>{esc(fault.get('role', ''))}</td>"
             f"<td>{esc(fault.get('stage', 'message'))}</td>"
             f"<td>{esc(fault.get('kind'))}</td>"
             f"<td class='{esc(fault.get('class'))}'>{esc(fault.get('class'))}</td>"
@@ -260,7 +268,7 @@ def fault_rows(data: dict) -> str:
             "</tr>"
         )
     return (
-        "<table><thead><tr><th></th><th>fault</th><th>stage</th><th>kind</th>"
+        "<table><thead><tr><th></th><th>fault</th><th>role</th><th>stage</th><th>kind</th>"
         "<th>class</th><th>source / fact</th><th>cells</th><th>expected effect</th>"
         "</tr></thead><tbody>" + "".join(rows) + "</tbody></table>"
     )
@@ -277,6 +285,9 @@ def map_card(path: Path) -> str:
     ]
     if world:
         facts.append(f"max HP {world.get('max_hp')}")
+    source = (data.get("provenance") or {}).get("source")
+    if source and source != "new":
+        facts.append(f"from {Path(source).stem}")
     return (
         f"<section class=card><h3>{esc(path.stem)}</h3>"
         f"<p class=meta>{esc(' · '.join(facts))}</p>"
@@ -290,9 +301,9 @@ LEGEND = f"""
 <div class=legend>
   <span><i style="background:#334155"></i>wall</span>
   <span><i style="background:{HAZARD_FILL['fire']}"></i>fire trap (P1 senses)</span>
-  <span><i style="background:{HAZARD_FILL['water']}"></i>water trap (P2 senses)</span>
+  <span><i style="background:{HAZARD_FILL['ice']}"></i>ice trap (P2 senses)</span>
   <span><i style="background:{HAZARD_FILL['fire']};border:1px dashed #9a3412;opacity:.7"></i>moving trap, t≥tick</span>
-  <span><i style="background:repeating-linear-gradient(45deg,#ede9fe 0 3px,#8b5cf6 3px 5px)"></i>restricted cell</span>
+  <span><i style="background:#dcfce7;border:1px solid #15803d;color:#15803d;font:9px/12px sans-serif;text-align:center;font-style:normal">▲</i>mysterious forest: restricted cell ("no P2" = P2 may not enter)</span>
   <span><b style="color:{WEAPON_COLOR['fire_sword']}">◆F</b>/<b style="color:{WEAPON_COLOR['ice_sword']}">◆I</b> fire/ice sword (seen: who senses it; the other agent can use it)</span>
   <span><b style="color:{WEAPON_COLOR['fire_sword']}">Ⓜ</b> monster (border = sword needed)</span>
   <span><b style="color:{AGENT_COLOR['P1']}">S1 G1</b> / <b style="color:{AGENT_COLOR['P2']}">S2 G2</b> start / goal; thin lines = reference routes; "P1 s1" = stage target</span>
@@ -331,7 +342,7 @@ td.adversarial {{ color:#b91c1c; font-weight:600; }}
 code {{ font-size:12px; }}
 </style></head><body>
 <h1>Maps overview</h1>
-<p class=meta>[x, y] coordinates, origin top-left. P1 senses fire; P2 senses water.</p>
+<p class=meta>[x, y] coordinates, origin top-left. P1 senses fire; P2 senses ice.</p>
 {LEGEND}
 {''.join(sections)}
 </body></html>

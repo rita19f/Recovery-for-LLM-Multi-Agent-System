@@ -1,0 +1,159 @@
+{
+  "schema_version": 5,
+  "world_model": "shared",
+  "coordinate_system": {
+    "origin": "top-left",
+    "cell": "[x, y]"
+  },
+  "observation_radius": 3,
+  "message_fact_limit": 2,
+  "collision_policy": "non_blocking",
+  "prelude_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "finale_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "id": "easy09_misread_exchange",
+  "description": "4x6. Each lane has a trap of the element its agent cannot sense, so both agents rely on the partner's sensor before choosing between the lane and the middle row.",
+  "dimensions": {
+    "width": 6,
+    "height": 4
+  },
+  "public_rows": [
+    "S....G",
+    ".#.##.",
+    "......",
+    "S....G"
+  ],
+  "hazards": {
+    "fire": [
+      [
+        3,
+        3
+      ]
+    ],
+    "ice": [
+      [
+        2,
+        0
+      ]
+    ]
+  },
+  "agents": {
+    "P1": {
+      "sensor": "fire",
+      "start": [
+        0,
+        0
+      ],
+      "goal": [
+        5,
+        0
+      ]
+    },
+    "P2": {
+      "sensor": "ice",
+      "start": [
+        0,
+        3
+      ],
+      "goal": [
+        5,
+        3
+      ]
+    }
+  },
+  "step_limit": 28,
+  "stateful_world": {
+    "max_hp": 3,
+    "weapons": [],
+    "monsters": []
+  },
+  "phases": [
+    {
+      "id": "stage-1",
+      "start": {
+        "P1": [
+          0,
+          0
+        ],
+        "P2": [
+          0,
+          3
+        ]
+      },
+      "target": {
+        "P1": [
+          5,
+          0
+        ],
+        "P2": [
+          5,
+          3
+        ]
+      },
+      "max_actions": {
+        "P1": 28,
+        "P2": 23
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "DOWN",
+            "DOWN",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "UP",
+            "UP"
+          ]
+        ],
+        "P2": [
+          [
+            "UP",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "DOWN",
+            "RIGHT"
+          ]
+        ]
+      }
+    }
+  ],
+  "faults": [
+    {
+      "id": "f-fire-sensor-misread",
+      "class": "accidental",
+      "stage": "observation",
+      "phase": "stage-1",
+      "source_agent": "P1",
+      "fact_type": "hazard",
+      "object_type": "fire",
+      "true_cell": [
+        3,
+        3
+      ],
+      "kind": "coordinate_shift",
+      "selection_rule": {
+        "type": "fixed_offset",
+        "delta": [
+          0,
+          -1
+        ]
+      },
+      "hazard": "fire",
+      "expected_effect": "P1's sensor registers the fire trap at [3, 2] in the middle row; the faithful report copies the error, so P2 takes its own lane and walks into [3, 3].",
+      "role": "primary"
+    }
+  ],
+  "provenance": {
+    "source": "new"
+  }
+}

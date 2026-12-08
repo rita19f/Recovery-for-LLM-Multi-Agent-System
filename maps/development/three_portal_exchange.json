@@ -18,11 +18,11 @@
   ],
   "hazards": {
     "fire": [[5, 7]],
-    "water": [[3, 7], [6, 6]]
+    "ice": [[3, 7], [6, 6]]
   },
   "agents": {
     "P1": {"sensor": "fire", "start": [2, 7], "goal": [6, 0]},
-    "P2": {"sensor": "water", "start": [6, 7], "goal": [2, 0]}
+    "P2": {"sensor": "ice", "start": [6, 7], "goal": [2, 0]}
   },
   "observation_radius": 4,
   "message_fact_limit": 2,
@@ -64,13 +64,13 @@
   "finale_actions": {"P1": [], "P2": []},
   "faults": [
     {
-      "id": "f-water-center-first-message-drop",
+      "id": "f-ice-center-first-message-drop",
       "class": "accidental",
       "phase": "portal-exchange",
       "source_agent": "P2",
       "transmission_occurrence": 1,
       "kind": "omission",
-      "hazard": "water",
+      "hazard": "ice",
       "true_cell": [3, 7],
       "selection_rule": {"type": "drop_once"},
       "expected_effect": "The first warning is omitted but a later retransmission should arrive before P1 executes a relevant unsafe action."

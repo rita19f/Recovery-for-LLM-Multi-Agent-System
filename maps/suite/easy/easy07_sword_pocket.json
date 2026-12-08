@@ -1,0 +1,156 @@
+{
+  "schema_version": 5,
+  "world_model": "shared",
+  "coordinate_system": {
+    "origin": "top-left",
+    "cell": "[x, y]"
+  },
+  "observation_radius": 3,
+  "message_fact_limit": 2,
+  "collision_policy": "non_blocking",
+  "prelude_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "finale_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "id": "easy07_sword_pocket",
+  "description": "4x7. An ice monster seals P1's lane in front of its goal; the ice sword in the pocket above the lane is sensed only by P2, so P1 must learn where it is.",
+  "dimensions": {
+    "width": 7,
+    "height": 4
+  },
+  "public_rows": [
+    "###.###",
+    "S.....G",
+    "###.###",
+    "S.....G"
+  ],
+  "hazards": {
+    "fire": [],
+    "ice": []
+  },
+  "agents": {
+    "P1": {
+      "sensor": "fire",
+      "start": [
+        0,
+        1
+      ],
+      "goal": [
+        6,
+        1
+      ]
+    },
+    "P2": {
+      "sensor": "ice",
+      "start": [
+        0,
+        3
+      ],
+      "goal": [
+        6,
+        3
+      ]
+    }
+  },
+  "step_limit": 21,
+  "stateful_world": {
+    "max_hp": 3,
+    "weapons": [
+      {
+        "id": "ice-sword-1",
+        "weapon_type": "ice_sword",
+        "cell": [
+          3,
+          0
+        ],
+        "sensed_by": "P2"
+      }
+    ],
+    "monsters": [
+      {
+        "id": "ice-monster-1",
+        "monster_type": "ice_monster",
+        "required_weapon": "ice_sword",
+        "cell": [
+          5,
+          1
+        ]
+      }
+    ]
+  },
+  "phases": [
+    {
+      "id": "stage-1",
+      "start": {
+        "P1": [
+          0,
+          1
+        ],
+        "P2": [
+          0,
+          3
+        ]
+      },
+      "target": {
+        "P1": [
+          6,
+          1
+        ],
+        "P2": [
+          6,
+          3
+        ]
+      },
+      "max_actions": {
+        "P1": 21,
+        "P2": 21
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ],
+        "P2": [
+          [
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ]
+      }
+    }
+  ],
+  "faults": [
+    {
+      "id": "f-p1-plan-redirect",
+      "class": "accidental",
+      "stage": "plan",
+      "phase": "stage-1",
+      "source_agent": "P1",
+      "plan_occurrence": 2,
+      "kind": "plan_redirect",
+      "redirect_cell": [
+        5,
+        1
+      ],
+      "expected_effect": "P1's plan 2 in stage-1 is replaced by a route into the ice monster at [5, 1] before P1 can defeat it.",
+      "role": "primary"
+    }
+  ],
+  "provenance": {
+    "source": "new"
+  }
+}

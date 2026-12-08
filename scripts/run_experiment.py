@@ -114,6 +114,15 @@ def main() -> int:
         help="maximum primitive actions in each chunk plan (default: 3)",
     )
     parser.add_argument(
+        "--observation-radius",
+        type=int,
+        default=None,
+        help=(
+            "override the map's observation radius (Chebyshev); default keeps "
+            "the radius stored in the map"
+        ),
+    )
+    parser.add_argument(
         "--detection-delay-ticks",
         type=int,
         default=None,
@@ -173,6 +182,8 @@ def main() -> int:
 
     if args.chunk_size < 1:
         parser.error("--chunk-size must be at least 1")
+    if args.observation_radius is not None and args.observation_radius < 1:
+        parser.error("--observation-radius must be at least 1")
     if args.detection_delay_ticks is not None and args.detection_delay_ticks < 0:
         parser.error("--detection-delay-ticks must be non-negative")
     if args.paired_recovery_methods and args.mode != "selective-recovery":
@@ -182,6 +193,8 @@ def main() -> int:
 
     project_root = Path(__file__).resolve().parent.parent
     data = read_json(args.map)
+    if args.observation_radius is not None:
+        data["observation_radius"] = args.observation_radius
     validation = validate_map(data)
 
     if args.list_faults:
@@ -232,6 +245,7 @@ def main() -> int:
         "backend": args.backend,
         "planning_granularity": args.planning_granularity,
         "chunk_size": args.chunk_size,
+        "observation_radius": data["observation_radius"],
         "detection_delay_ticks": args.detection_delay_ticks,
         "detection_trigger": args.detection_trigger,
         "recovery_scope": "mixed-state",

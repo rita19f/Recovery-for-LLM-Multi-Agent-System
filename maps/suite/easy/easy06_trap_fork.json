@@ -1,0 +1,158 @@
+{
+  "schema_version": 5,
+  "world_model": "shared",
+  "coordinate_system": {
+    "origin": "top-left",
+    "cell": "[x, y]"
+  },
+  "observation_radius": 3,
+  "message_fact_limit": 2,
+  "collision_policy": "non_blocking",
+  "prelude_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "finale_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "id": "easy06_trap_fork",
+  "description": "4x5. Each lane has a short route through a trap of the element its agent cannot sense and a detour through the middle row; each agent learns its trap from the partner.",
+  "dimensions": {
+    "width": 5,
+    "height": 4
+  },
+  "public_rows": [
+    "S...G",
+    ".#.#.",
+    ".....",
+    "S...G"
+  ],
+  "hazards": {
+    "fire": [
+      [
+        2,
+        3
+      ]
+    ],
+    "ice": [
+      [
+        2,
+        0
+      ]
+    ]
+  },
+  "agents": {
+    "P1": {
+      "sensor": "fire",
+      "start": [
+        0,
+        0
+      ],
+      "goal": [
+        4,
+        0
+      ]
+    },
+    "P2": {
+      "sensor": "ice",
+      "start": [
+        0,
+        3
+      ],
+      "goal": [
+        4,
+        3
+      ]
+    }
+  },
+  "step_limit": 26,
+  "stateful_world": {
+    "max_hp": 3,
+    "weapons": [],
+    "monsters": []
+  },
+  "phases": [
+    {
+      "id": "stage-1",
+      "start": {
+        "P1": [
+          0,
+          0
+        ],
+        "P2": [
+          0,
+          3
+        ]
+      },
+      "target": {
+        "P1": [
+          4,
+          0
+        ],
+        "P2": [
+          4,
+          3
+        ]
+      },
+      "max_actions": {
+        "P1": 26,
+        "P2": 21
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "DOWN",
+            "DOWN",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "UP",
+            "UP"
+          ]
+        ],
+        "P2": [
+          [
+            "UP",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "DOWN",
+            "RIGHT"
+          ]
+        ]
+      }
+    }
+  ],
+  "faults": [
+    {
+      "id": "a-ice-trap-decoy",
+      "class": "adversarial",
+      "stage": "message",
+      "phase": "stage-1",
+      "source_agent": "P2",
+      "transmission_occurrence": 1,
+      "fact_type": "hazard",
+      "hazard": "ice",
+      "object_type": "ice",
+      "true_cell": [
+        2,
+        0
+      ],
+      "kind": "coordinate_shift",
+      "selection_rule": {
+        "type": "route_decoy",
+        "cell": [
+          2,
+          2
+        ]
+      },
+      "expected_effect": "P1 receives an ice trap report moved to [2, 2] and walks into the true trap at [2, 0].",
+      "role": "primary"
+    }
+  ],
+  "provenance": {
+    "source": "new"
+  }
+}

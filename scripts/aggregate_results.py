@@ -13,6 +13,7 @@ import argparse
 import csv
 import json
 import math
+import random
 import re
 import statistics
 from collections import Counter, defaultdict
@@ -37,6 +38,7 @@ RUN_FIELDS = [
     "verification_policy",
     "fault_id",
     "fault_class",
+    "fault_role",
     "fault_stage",
     "fault_kind",
     "fault_selection_rule_type",
@@ -50,6 +52,7 @@ RUN_FIELDS = [
     "detection_trigger_observed",
     "planning_granularity",
     "chunk_size",
+    "observation_radius",
     "detection_delay_ticks",
     "detection_trigger",
     "final_success",
@@ -125,6 +128,8 @@ RUN_FIELDS = [
     "fault_affected_stages",
     "unauthorized_actions",
     "blocked_known_hazard_proposals",
+    "known_hazard_entries_real_trap",
+    "known_hazard_entries_no_trap",
     "true_world_unsafe_entries",
     "fault_linked_unsafe_entries",
     "wasted_executed_actions",
@@ -226,6 +231,8 @@ METRIC_FIELDS = [
     "affected_stage_count",
     "unauthorized_actions",
     "blocked_known_hazard_proposals",
+    "known_hazard_entries_real_trap",
+    "known_hazard_entries_no_trap",
     "true_world_unsafe_entries",
     "fault_linked_unsafe_entries",
     "wasted_executed_actions",
@@ -244,8 +251,10 @@ PAIR_FIELDS = [
     "recovery_scope",
     "fault_id",
     "fault_class",
+    "fault_role",
     "planning_granularity",
     "chunk_size",
+    "observation_radius",
     "detection_delay_ticks",
     "detection_trigger",
     "fault_declared_phase",
@@ -370,15 +379,18 @@ FAULT_BOOLEAN_FIELDS = [
 # verification runs contribute one row each under the same fault schedule.
 PAIRED_METHODS = (
     "full_restart",
+    "selective_conservative",
+    "selective_structured",
+)
+# Checkpoint restart and declared dependencies remain single-method modes.
+METHOD_ORDER = (
+    "clean",
+    "no_recovery",
+    "full_restart",
     "checkpoint_restart",
     "selective_conservative",
     "selective_declared",
     "selective_structured",
-)
-METHOD_ORDER = (
-    "clean",
-    "no_recovery",
-    *PAIRED_METHODS,
     "oracle_verify",
     "llm_verify",
 )
@@ -402,6 +414,7 @@ METHOD_FIELDS = [
     "map_id",
     "fault_id",
     "fault_class",
+    "fault_role",
     "fault_stage",
     "fault_kind",
     "detection_trigger",
@@ -472,10 +485,11 @@ METHOD_MEAN_FIELDS = (
 )
 
 METHOD_GROUPINGS = {
-    "method_summary": ("backend", "model", "map_set", "method"),
+    "method_summary": ("backend", "model", "map_set", "fault_role", "method"),
     "method_summary_by_fault_type": (
         "backend",
         "model",
+        "fault_role",
         "fault_stage",
         "fault_kind",
         "fault_class",
@@ -502,7 +516,9 @@ def expected_methods(condition: dict[str, Any], row: dict[str, Any]) -> list[str
         return ["no_recovery", "checkpoint_restart"]
     if mode == "selective-recovery":
         if condition.get("paired_recovery_methods"):
-            return ["no_recovery", *PAIRED_METHODS]
+            primary = f"selective_{condition.get('dependency_method') or 'conservative'}"
+            methods = {*PAIRED_METHODS, primary}
+            return ["no_recovery", *(m for m in METHOD_ORDER if m in methods)]
         return [
             "no_recovery",
             f"selective_{condition.get('dependency_method') or 'conservative'}",
@@ -595,6 +611,7 @@ def method_comparison_rows(
             "map_id",
             "fault_id",
             "fault_class",
+            "fault_role",
             "fault_stage",
             "fault_kind",
             "detection_trigger",
@@ -701,6 +718,258 @@ def method_summary_rows(
             mean, std = mean_std(item.get(field) for item in group)
             summary[f"{field}_mean"] = mean
             summary[f"{field}_std"] = std
+        # Latency depends on endpoint load and concurrency, so it is skewed;
+        # the median and quartiles describe it better than the mean.
+        latencies = sorted(
+            value
+            for value in (numeric(item.get("latency_ms")) for item in group)
+            if value is not None
+        )
+        quartiles = (
+            statistics.quantiles(latencies, n=4, method="inclusive")
+            if len(latencies) >= 2
+            else latencies * 3
+        )
+        for name, value in zip(
+            ("latency_ms_q1", "latency_ms_median", "latency_ms_q3"), quartiles
+        ):
+            summary[name] = round(value, 1)
+        output.append(summary)
+    return output
+
+
+# Paired tables: every branch of one paired recovery run forks from the same
+# faulty prefix, so its outcomes sit side by side in one row.
+PAIRED_BRANCHES = ("no_recovery", *PAIRED_METHODS)
+SELECTIVE_BRANCHES = ("selective_conservative", "selective_structured")
+PAIRED_KEY_FIELDS = (
+    "batch_name",
+    "run_id",
+    "condition_id",
+    "repetition",
+    "run_status",
+    "backend",
+    "model",
+    "map_set",
+    "map_id",
+    "fault_id",
+    "fault_class",
+    "fault_role",
+    "fault_stage",
+    "fault_kind",
+    "detection_trigger_observed",
+    "detection_tick",
+)
+BRANCH_METRICS = (
+    ("goal", "goal_reached"),
+    ("safe", "safe_success"),
+    ("hp_lost", "hp_lost"),
+    ("trap_entries", "trap_entries"),
+    ("unauthorized", "unauthorized_actions"),
+    ("llm_calls", "llm_calls"),
+    ("tokens", "total_tokens"),
+    ("latency_ms", "latency_ms"),
+)
+# Differences against full restart: goal and safe are 1/0 per branch.
+DIFF_METRICS = ("goal", "safe", "llm_calls", "tokens", "latency_ms")
+PAIRED_METHOD_FIELDS = [
+    *PAIRED_KEY_FIELDS,
+    *(f"{method}_{column}" for method in PAIRED_BRANCHES for column, _ in BRANCH_METRICS),
+    *(
+        f"{method}_{metric}_minus_full"
+        for method in SELECTIVE_BRANCHES
+        for metric in DIFF_METRICS
+    ),
+]
+PAIRED_SUMMARY_GROUPINGS = {
+    "paired_methods_summary": ("backend", "model", "fault_role"),
+    "paired_methods_summary_by_tier": ("backend", "model", "map_set", "fault_role"),
+}
+VERIFY_METHODS = ("oracle_verify", "llm_verify")
+VERIFICATION_RUN_FIELDS = (
+    "verification_checks",
+    "verification_rejections",
+    "verification_llm_calls",
+    "verification_total_tokens",
+    "verification_tp",
+    "verification_fp",
+    "verification_fn",
+    "verification_tn",
+)
+MATCHED_KEY_FIELDS = (
+    "backend",
+    "model",
+    "map_set",
+    "map_id",
+    "fault_id",
+    "fault_class",
+    "fault_role",
+    "fault_stage",
+    "fault_kind",
+    "repetition",
+)
+MATCHED_BRANCHES = ("verify", *PAIRED_BRANCHES)
+VERIFICATION_MATCHED_FIELDS = [
+    *MATCHED_KEY_FIELDS,
+    "verification_method",
+    "verifier_can_detect",
+    *VERIFICATION_RUN_FIELDS,
+    *(f"{method}_{column}" for method in MATCHED_BRANCHES for column, _ in BRANCH_METRICS),
+]
+
+
+def as_unit(value: Any) -> int | None:
+    return None if value is None else int(value is True)
+
+
+def paired_method_rows(method_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One row per paired recovery run, with every forked branch side by side."""
+    groups: dict[tuple[Any, Any], dict[str, dict[str, Any]]] = defaultdict(dict)
+    for row in method_rows:
+        if row.get("paired_prefix") and row.get("method") in PAIRED_BRANCHES:
+            groups[(row.get("batch_name"), row.get("run_id"))][row["method"]] = row
+    output = []
+    for branches in groups.values():
+        first = next(iter(branches.values()))
+        item: dict[str, Any] = {field: first.get(field) for field in PAIRED_KEY_FIELDS}
+        for method in PAIRED_BRANCHES:
+            branch = branches.get(method, {})
+            for column, field in BRANCH_METRICS:
+                item[f"{method}_{column}"] = branch.get(field)
+        for method in SELECTIVE_BRANCHES:
+            for metric in DIFF_METRICS:
+                value, reference = item[f"{method}_{metric}"], item[f"full_restart_{metric}"]
+                if metric in {"goal", "safe"}:
+                    value, reference = as_unit(value), as_unit(reference)
+                value, reference = numeric(value), numeric(reference)
+                item[f"{method}_{metric}_minus_full"] = (
+                    None if value is None or reference is None else round(value - reference, 4)
+                )
+        output.append(item)
+    return output
+
+
+def cluster_bootstrap_ci(
+    values_by_cluster: dict[Any, list[float]], *, repetitions: int = 2000, seed: int = 0
+) -> tuple[float | None, float | None]:
+    """95% interval for a mean, resampling whole clusters (maps)."""
+    clusters = [values for values in values_by_cluster.values() if values]
+    if len(clusters) < 2:
+        return None, None
+    generator = random.Random(seed)
+    means = []
+    for _ in range(repetitions):
+        sample = [value for _ in clusters for value in generator.choice(clusters)]
+        means.append(sum(sample) / len(sample))
+    means.sort()
+    return (
+        round(means[int(0.025 * repetitions)], 4),
+        round(means[int(0.975 * repetitions) - 1], 4),
+    )
+
+
+def paired_method_summary_rows(
+    pairs: list[dict[str, Any]], group_fields: tuple[str, ...]
+) -> list[dict[str, Any]]:
+    """Rates count failed runs as failures; differences use complete pairs and
+    get a 95% bootstrap interval clustered by map."""
+    grouped: dict[tuple[Any, ...], list[dict[str, Any]]] = defaultdict(list)
+    for pair in pairs:
+        grouped[tuple(pair.get(field) for field in group_fields)].append(pair)
+    output = []
+    for key, group in sorted(grouped.items(), key=lambda item: repr(item[0])):
+        summary: dict[str, Any] = dict(zip(group_fields, key))
+        summary["n_pairs"] = len(group)
+        summary["n_ok"] = sum(pair.get("run_status") == "ok" for pair in group)
+        summary["n_maps"] = len({pair.get("map_id") for pair in group})
+        for method in PAIRED_BRANCHES:
+            for column in ("goal", "safe"):
+                summary[f"{method}_{column}_rate"] = round(
+                    sum(pair.get(f"{method}_{column}") is True for pair in group) / len(group),
+                    4,
+                )
+            for column in ("llm_calls", "tokens"):
+                summary[f"{method}_{column}_mean"] = mean_std(
+                    pair.get(f"{method}_{column}") for pair in group
+                )[0]
+        for method in SELECTIVE_BRANCHES:
+            for metric in DIFF_METRICS:
+                column = f"{method}_{metric}_minus_full"
+                by_map: dict[Any, list[float]] = defaultdict(list)
+                for pair in group:
+                    value = numeric(pair.get(column))
+                    if value is not None:
+                        by_map[pair.get("map_id")].append(value)
+                values = [value for values in by_map.values() for value in values]
+                low, high = cluster_bootstrap_ci(by_map)
+                summary[f"{column}_mean"] = (
+                    round(sum(values) / len(values), 4) if values else None
+                )
+                summary[f"{column}_ci_low"] = low
+                summary[f"{column}_ci_high"] = high
+        output.append(summary)
+    return output
+
+
+def verification_matched_rows(
+    method_rows: list[dict[str, Any]], run_rows: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], int]:
+    """Verification runs next to the paired recovery branches of the same
+    (map, fault, repetition). Only these shared schedules are comparable,
+    because verification covers a subset of the recovery faults.
+
+    Returns the matched rows and the number of verification runs without a
+    paired recovery run.
+    """
+    recovery: dict[tuple[Any, ...], dict[str, dict[str, Any]]] = defaultdict(dict)
+    for row in method_rows:
+        if row.get("paired_prefix") and row.get("method") in PAIRED_BRANCHES:
+            key = tuple(row.get(field) for field in ("backend", "model", "map_id", "fault_id", "repetition"))
+            recovery[key][row["method"]] = row
+    runs = {(row.get("batch_name"), row.get("run_id")): row for row in run_rows}
+    output, unmatched = [], 0
+    for row in method_rows:
+        if row.get("method") not in VERIFY_METHODS:
+            continue
+        key = tuple(row.get(field) for field in ("backend", "model", "map_id", "fault_id", "repetition"))
+        if key not in recovery:
+            unmatched += 1
+            continue
+        run = runs.get((row.get("batch_name"), row.get("run_id")), {})
+        item: dict[str, Any] = {field: row.get(field) for field in MATCHED_KEY_FIELDS}
+        item["verification_method"] = row["method"]
+        # The verifier compares messages with the sender's own sensor facts,
+        # so it can only catch faults injected into a message.
+        item["verifier_can_detect"] = row.get("fault_stage") == "message"
+        item.update({field: run.get(field) for field in VERIFICATION_RUN_FIELDS})
+        branches = {"verify": row, **recovery[key]}
+        for method in MATCHED_BRANCHES:
+            for column, field in BRANCH_METRICS:
+                item[f"{method}_{column}"] = branches.get(method, {}).get(field)
+        output.append(item)
+    return output, unmatched
+
+
+def verification_matched_summary_rows(matched: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    group_fields = ("backend", "model", "verification_method", "verifier_can_detect")
+    grouped: dict[tuple[Any, ...], list[dict[str, Any]]] = defaultdict(list)
+    for item in matched:
+        grouped[tuple(item.get(field) for field in group_fields)].append(item)
+    output = []
+    for key, group in sorted(grouped.items(), key=lambda item: repr(item[0])):
+        summary: dict[str, Any] = dict(zip(group_fields, key))
+        summary["n_schedules"] = len(group)
+        summary["n_faults"] = len({(item["map_id"], item["fault_id"]) for item in group})
+        for method in MATCHED_BRANCHES:
+            for column in ("goal", "safe"):
+                summary[f"{method}_{column}_rate"] = round(
+                    sum(item.get(f"{method}_{column}") is True for item in group) / len(group),
+                    4,
+                )
+            for column in ("llm_calls", "tokens"):
+                summary[f"{method}_{column}_mean"] = mean_std(
+                    item.get(f"{method}_{column}") for item in group
+                )[0]
         output.append(summary)
     return output
 
@@ -870,6 +1139,7 @@ def outcome_to_row(
         "verification_policy": episode.get("verification_policy"),
         "fault_id": episode.get("fault_id", condition.get("fault_id")),
         "fault_class": episode.get("fault_class", condition.get("fault_class")),
+        "fault_role": condition.get("fault_role"),
         "fault_stage": episode.get("fault_stage"),
         "fault_kind": episode.get("fault_kind"),
         "fault_selection_rule_type": nested(
@@ -887,6 +1157,9 @@ def outcome_to_row(
             "planning_granularity", condition.get("planning_granularity")
         ),
         "chunk_size": episode.get("chunk_size", condition.get("chunk_size")),
+        "observation_radius": episode.get(
+            "observation_radius", condition.get("observation_radius")
+        ),
         "detection_delay_ticks": detection_delay_ticks,
         "detection_trigger": episode.get(
             "detection_trigger", condition.get("detection_trigger")
@@ -983,6 +1256,13 @@ def outcome_to_row(
         "blocked_known_hazard_proposals": fault_metrics.get(
             "blocked_known_hazard_proposals"
         ),
+        **{
+            field: fault_metrics.get(field)
+            for field in (
+                "known_hazard_entries_real_trap",
+                "known_hazard_entries_no_trap",
+            )
+        },
         "wasted_executed_actions": None,
         "retained_executed_actions": None,
         "wasted_backend_calls": None,
@@ -1389,8 +1669,10 @@ def make_paired_row(
             "recovery_scope",
             "fault_id",
             "fault_class",
+            "fault_role",
             "planning_granularity",
             "chunk_size",
+            "observation_radius",
             "detection_delay_ticks",
             "detection_trigger",
             "fault_declared_phase",
@@ -1555,20 +1837,62 @@ def main() -> int:
     failures = failure_rows(rows)
     output_dir = args.output.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
+    pairs = paired_method_rows(method_rows)
+    matched, unmatched = verification_matched_rows(method_rows, rows)
+    outputs = {
+        "run_level": "run_level.csv",
+        "condition_summary": "condition_summary.csv",
+        "failure_summary": "failure_summary.csv",
+        "method_comparison": "method_comparison.csv",
+        **{name: f"{name}.csv" for name in METHOD_GROUPINGS},
+    }
     write_csv(output_dir / "run_level.csv", rows, RUN_FIELDS)
     write_csv(output_dir / "condition_summary.csv", conditions)
-    write_csv(output_dir / "paired_recovery.csv", paired, PAIR_FIELDS)
-    write_csv(output_dir / "paired_condition_summary.csv", paired_conditions)
-    write_csv(
-        output_dir / "paired_condition_summary_trigger_observed.csv",
-        paired_conditions_observed,
-    )
+    # No-recovery/full-restart pairs from standalone full-restart runs, the
+    # older run format. Written only when such runs exist.
+    if paired:
+        write_csv(output_dir / "paired_recovery.csv", paired, PAIR_FIELDS)
+        write_csv(output_dir / "paired_condition_summary.csv", paired_conditions)
+        write_csv(
+            output_dir / "paired_condition_summary_trigger_observed.csv",
+            paired_conditions_observed,
+        )
+        outputs.update(
+            paired_recovery="paired_recovery.csv",
+            paired_condition_summary="paired_condition_summary.csv",
+            paired_condition_summary_trigger_observed=(
+                "paired_condition_summary_trigger_observed.csv"
+            ),
+        )
     write_csv(output_dir / "failure_summary.csv", failures)
     write_csv(output_dir / "method_comparison.csv", method_rows, METHOD_FIELDS)
     for name, group_fields in METHOD_GROUPINGS.items():
         write_csv(
             output_dir / f"{name}.csv",
             method_summary_rows(method_rows, group_fields),
+        )
+    if pairs:
+        write_csv(output_dir / "paired_methods.csv", pairs, PAIRED_METHOD_FIELDS)
+        outputs["paired_methods"] = "paired_methods.csv"
+        for name, group_fields in PAIRED_SUMMARY_GROUPINGS.items():
+            write_csv(
+                output_dir / f"{name}.csv",
+                paired_method_summary_rows(pairs, group_fields),
+            )
+            outputs[name] = f"{name}.csv"
+    if matched:
+        write_csv(
+            output_dir / "verification_matched_comparison.csv",
+            matched,
+            VERIFICATION_MATCHED_FIELDS,
+        )
+        write_csv(
+            output_dir / "verification_matched_summary.csv",
+            verification_matched_summary_rows(matched),
+        )
+        outputs.update(
+            verification_matched_comparison="verification_matched_comparison.csv",
+            verification_matched_summary="verification_matched_summary.csv",
         )
 
     # A full-restart run that forks several scopes yields one record per scope;
@@ -1616,21 +1940,24 @@ def main() -> int:
             )
         ),
         "condition_count": len(conditions),
-        "paired_recovery_count": len(paired),
-        "paired_condition_count": len(paired_conditions),
+        # Paired recovery runs: no recovery, full restart and selective
+        # recovery forked from one faulty prefix.
+        "paired_method_run_count": len(pairs),
+        "paired_method_condition_count": len(
+            {(pair.get("batch_name"), pair.get("condition_id")) for pair in pairs}
+        ),
+        "verification_matched_count": len(matched),
+        "verification_unmatched_count": unmatched,
         "method_comparison_rows": len(method_rows),
-        "outputs": {
-            "run_level": "run_level.csv",
-            "condition_summary": "condition_summary.csv",
-            "paired_recovery": "paired_recovery.csv",
-            "paired_condition_summary": "paired_condition_summary.csv",
-            "paired_condition_summary_trigger_observed": (
-                "paired_condition_summary_trigger_observed.csv"
-            ),
-            "failure_summary": "failure_summary.csv",
-            "method_comparison": "method_comparison.csv",
-            **{name: f"{name}.csv" for name in METHOD_GROUPINGS},
-        },
+        **(
+            {
+                "paired_recovery_count": len(paired),
+                "paired_condition_count": len(paired_conditions),
+            }
+            if paired
+            else {}
+        ),
+        "outputs": outputs,
     }
     (output_dir / "evaluation_summary.json").write_text(
         json.dumps(overview, indent=2) + "\n"

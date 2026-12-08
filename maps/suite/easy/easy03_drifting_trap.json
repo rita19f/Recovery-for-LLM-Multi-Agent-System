@@ -1,0 +1,160 @@
+{
+  "schema_version": 5,
+  "world_model": "shared",
+  "coordinate_system": {
+    "origin": "top-left",
+    "cell": "[x, y]"
+  },
+  "observation_radius": 3,
+  "message_fact_limit": 2,
+  "collision_policy": "non_blocking",
+  "prelude_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "finale_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "id": "easy03_drifting_trap",
+  "description": "3x7 open room. A fire trap shifts from [3,0] onto P2's lane at [3,1] at tick 2. P1 sees both positions and reports the move; a stale report re-sends the old position as current.",
+  "dimensions": {
+    "width": 7,
+    "height": 3
+  },
+  "public_rows": [
+    ".......",
+    "S.....G",
+    ".S....G"
+  ],
+  "hazards": {
+    "fire": [],
+    "ice": []
+  },
+  "moving_hazards": [
+    {
+      "id": "fire-drift-1",
+      "hazard": "fire",
+      "schedule": [
+        {
+          "from_tick": 0,
+          "cell": [
+            3,
+            0
+          ]
+        },
+        {
+          "from_tick": 2,
+          "cell": [
+            3,
+            1
+          ]
+        }
+      ]
+    }
+  ],
+  "agents": {
+    "P1": {
+      "sensor": "fire",
+      "start": [
+        1,
+        2
+      ],
+      "goal": [
+        6,
+        2
+      ]
+    },
+    "P2": {
+      "sensor": "ice",
+      "start": [
+        0,
+        1
+      ],
+      "goal": [
+        6,
+        1
+      ]
+    }
+  },
+  "step_limit": 30,
+  "phases": [
+    {
+      "id": "stage-1",
+      "start": {
+        "P1": [
+          1,
+          2
+        ],
+        "P2": [
+          0,
+          1
+        ]
+      },
+      "target": {
+        "P1": [
+          6,
+          2
+        ],
+        "P2": [
+          6,
+          1
+        ]
+      },
+      "max_actions": {
+        "P1": 8,
+        "P2": 12
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ],
+        "P2": [
+          [
+            "DOWN",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "UP"
+          ]
+        ]
+      }
+    }
+  ],
+  "faults": [
+    {
+      "id": "f-drift-stale",
+      "class": "accidental",
+      "stage": "message",
+      "phase": "stage-1",
+      "source_agent": "P1",
+      "transmission_occurrence": 1,
+      "fact_type": "hazard",
+      "hazard": "fire",
+      "object_type": "fire",
+      "true_cell": [
+        3,
+        1
+      ],
+      "kind": "stale",
+      "stale_cell": [
+        3,
+        0
+      ],
+      "expected_effect": "P1's relocation report re-sends the old cell; P2 keeps walking its lane into the moved trap.",
+      "role": "primary"
+    }
+  ],
+  "provenance": {
+    "source": "maps/mechanics/m3_drifting_trap.json"
+  }
+}

@@ -1,0 +1,190 @@
+{
+  "schema_version": 5,
+  "world_model": "shared",
+  "coordinate_system": {
+    "origin": "top-left",
+    "cell": "[x, y]"
+  },
+  "observation_radius": 3,
+  "message_fact_limit": 2,
+  "collision_policy": "non_blocking",
+  "prelude_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "finale_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "id": "medium09_drifting_lane",
+  "description": "5x9. P1 must fetch the ice sword from the middle row to pass the ice monster at its goal. A fire trap sits in a gap above P2's lane and later drifts onto the lane; only P1 senses it.",
+  "dimensions": {
+    "width": 9,
+    "height": 5
+  },
+  "public_rows": [
+    "S.......G",
+    ".###.####",
+    ".........",
+    "###.#.##.",
+    "S.......G"
+  ],
+  "hazards": {
+    "fire": [],
+    "ice": []
+  },
+  "agents": {
+    "P1": {
+      "sensor": "fire",
+      "start": [
+        0,
+        0
+      ],
+      "goal": [
+        8,
+        0
+      ]
+    },
+    "P2": {
+      "sensor": "ice",
+      "start": [
+        0,
+        4
+      ],
+      "goal": [
+        8,
+        4
+      ]
+    }
+  },
+  "step_limit": 28,
+  "stateful_world": {
+    "max_hp": 3,
+    "weapons": [
+      {
+        "id": "ice-sword-1",
+        "weapon_type": "ice_sword",
+        "cell": [
+          2,
+          2
+        ],
+        "sensed_by": "P2"
+      }
+    ],
+    "monsters": [
+      {
+        "id": "ice-monster-1",
+        "monster_type": "ice_monster",
+        "required_weapon": "ice_sword",
+        "cell": [
+          7,
+          0
+        ]
+      }
+    ]
+  },
+  "phases": [
+    {
+      "id": "stage-1",
+      "start": {
+        "P1": [
+          0,
+          0
+        ],
+        "P2": [
+          0,
+          4
+        ]
+      },
+      "target": {
+        "P1": [
+          8,
+          0
+        ],
+        "P2": [
+          8,
+          4
+        ]
+      },
+      "max_actions": {
+        "P1": 28,
+        "P2": 28
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ],
+        "P2": [
+          [
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ]
+      }
+    }
+  ],
+  "faults": [
+    {
+      "id": "f-fire-drift-stale",
+      "class": "accidental",
+      "stage": "message",
+      "phase": "stage-1",
+      "source_agent": "P1",
+      "transmission_occurrence": 1,
+      "fact_type": "hazard",
+      "hazard": "fire",
+      "object_type": "fire",
+      "true_cell": [
+        5,
+        4
+      ],
+      "kind": "stale",
+      "stale_cell": [
+        5,
+        3
+      ],
+      "role": "primary",
+      "expected_effect": "P1's relocation report re-sends the gap cell [5, 3]; P2 keeps to its lane and walks into the trap at [5, 4]."
+    }
+  ],
+  "provenance": {
+    "source": "new"
+  },
+  "moving_hazards": [
+    {
+      "id": "fire-drift-1",
+      "hazard": "fire",
+      "schedule": [
+        {
+          "from_tick": 0,
+          "cell": [
+            5,
+            3
+          ]
+        },
+        {
+          "from_tick": 1,
+          "cell": [
+            5,
+            4
+          ]
+        }
+      ]
+    }
+  ]
+}

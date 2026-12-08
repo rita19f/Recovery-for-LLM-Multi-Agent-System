@@ -1,32 +1,46 @@
 {
-  "name": "unified-interface-smoke",
-  "description": "Low-cost integration checks for the common prompt and mixed-state workflow restart.",
+  "name": "dev-llm-smoke",
+  "description": "Low-cost model check on development maps only, with the suite settings: clean runs, paired recovery (no recovery, full restart, D1, D3) on a trap map and a monster map, and one LLM verification run. Use it to test prompts, models, or settings; the suite maps are never used for such tests.",
   "expected_endpoint_host": "tritonai-api.ucsd.edu",
-  "expected_model": "api-glm-5.3",
+  "expected_model": "api-deepseek-4.1-flash",
   "repetitions": 1,
   "defaults": {
     "planning_granularity": "chunk",
     "chunk_size": 3,
+    "observation_radius": 3,
     "request_timeout": 180,
-    "detection_delay_ticks": 0
+    "detection_trigger": "after-fault-linked-harm",
+    "dependency_method": "structured",
+    "paired_recovery_methods": true
   },
   "runs": [
     {
-      "id": "basic-clean",
-      "map": "maps/development/shared_static_traps_small.json",
+      "id": "trap-clean",
+      "map": "maps/development/coincident_detours.json",
       "mode": "clean"
     },
     {
-      "id": "extended-clean",
+      "id": "trap-recover-f-ice-lower-branch-swap",
+      "map": "maps/development/coincident_detours.json",
+      "mode": "selective-recovery",
+      "fault": "f-ice-lower-branch-swap"
+    },
+    {
+      "id": "monster-clean",
       "map": "maps/development/stateful_weapon_crossing.json",
       "mode": "clean"
     },
     {
-      "id": "extended-mixed-state-restart-after-harm",
+      "id": "monster-recover-a-ice-sword-monster-decoy",
       "map": "maps/development/stateful_weapon_crossing.json",
-      "mode": "full-restart",
-      "fault": "a-ice-sword-monster-decoy",
-      "detection_trigger": "after-fault-linked-harm"
+      "mode": "selective-recovery",
+      "fault": "a-ice-sword-monster-decoy"
+    },
+    {
+      "id": "monster-llm-verify-a-ice-sword-monster-decoy",
+      "map": "maps/development/stateful_weapon_crossing.json",
+      "mode": "llm-verify",
+      "fault": "a-ice-sword-monster-decoy"
     }
   ]
 }

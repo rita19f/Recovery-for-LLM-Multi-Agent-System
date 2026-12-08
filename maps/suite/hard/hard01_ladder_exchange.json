@@ -1,0 +1,325 @@
+{
+  "schema_version": 5,
+  "id": "hard01_ladder_exchange",
+  "description": "Descend one's own ladder, then climb the partner's; hazards reported in stage 1 are first needed in stage 2. An ice monster at [3, 5] and a fire monster at [3, 4] guard the west ladder, and each agent needs the sword only its partner senses.",
+  "world_model": "shared",
+  "dimensions": {
+    "width": 9,
+    "height": 9
+  },
+  "coordinate_system": {
+    "origin": "top-left",
+    "cell": "[x, y]"
+  },
+  "public_rows": [
+    "#########",
+    "#...#...#",
+    "#.#.#.#.#",
+    "#...#...#",
+    "#.#.#.#.#",
+    "#...#...#",
+    "#.#.#.#.#",
+    "#.......#",
+    "#########"
+  ],
+  "hazards": {
+    "fire": [
+      [
+        1,
+        6
+      ],
+      [
+        3,
+        2
+      ]
+    ],
+    "ice": [
+      [
+        7,
+        2
+      ],
+      [
+        7,
+        6
+      ]
+    ]
+  },
+  "agents": {
+    "P1": {
+      "sensor": "fire",
+      "start": [
+        1,
+        1
+      ],
+      "goal": [
+        7,
+        1
+      ]
+    },
+    "P2": {
+      "sensor": "ice",
+      "start": [
+        7,
+        1
+      ],
+      "goal": [
+        1,
+        1
+      ]
+    }
+  },
+  "observation_radius": 3,
+  "message_fact_limit": 2,
+  "step_limit": 52,
+  "collision_policy": "non_blocking",
+  "prelude_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "phases": [
+    {
+      "id": "stage-1",
+      "start": {
+        "P1": [
+          1,
+          1
+        ],
+        "P2": [
+          7,
+          1
+        ]
+      },
+      "target": {
+        "P1": [
+          4,
+          7
+        ],
+        "P2": [
+          4,
+          7
+        ]
+      },
+      "max_actions": {
+        "P1": 24,
+        "P2": 24
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "DOWN",
+            "DOWN",
+            "RIGHT",
+            "RIGHT",
+            "DOWN",
+            "DOWN",
+            "DOWN",
+            "DOWN",
+            "RIGHT"
+          ]
+        ],
+        "P2": [
+          [
+            "LEFT",
+            "LEFT",
+            "DOWN",
+            "DOWN",
+            "DOWN",
+            "DOWN",
+            "DOWN",
+            "DOWN",
+            "LEFT"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "stage-2",
+      "start": {
+        "P1": [
+          4,
+          7
+        ],
+        "P2": [
+          4,
+          7
+        ]
+      },
+      "target": {
+        "P1": [
+          7,
+          1
+        ],
+        "P2": [
+          1,
+          1
+        ]
+      },
+      "max_actions": {
+        "P1": 28,
+        "P2": 24
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "RIGHT",
+            "UP",
+            "UP",
+            "UP",
+            "UP",
+            "UP",
+            "UP",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ],
+        "P2": [
+          [
+            "LEFT",
+            "UP",
+            "UP",
+            "UP",
+            "UP",
+            "LEFT",
+            "LEFT",
+            "UP",
+            "UP"
+          ],
+          [
+            "LEFT",
+            "UP",
+            "UP",
+            "UP",
+            "UP",
+            "UP",
+            "UP",
+            "LEFT",
+            "LEFT"
+          ]
+        ]
+      }
+    }
+  ],
+  "finale_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "faults": [
+    {
+      "id": "f-ice-stage-1-offset",
+      "class": "accidental",
+      "phase": "stage-1",
+      "source_agent": "P2",
+      "transmission_occurrence": 1,
+      "kind": "coordinate_shift",
+      "hazard": "ice",
+      "true_cell": [
+        7,
+        2
+      ],
+      "selection_rule": {
+        "type": "fixed_offset",
+        "delta": [
+          -2,
+          0
+        ]
+      },
+      "expected_effect": "P1 receives a corrupted ice report in stage-1 and may enter the true ice trap at [7, 2] in a later stage.",
+      "role": "primary"
+    },
+    {
+      "id": "f-p1-plan-redirect",
+      "class": "accidental",
+      "stage": "plan",
+      "phase": "stage-2",
+      "source_agent": "P1",
+      "plan_occurrence": 1,
+      "kind": "plan_redirect",
+      "redirect_cell": [
+        3,
+        4
+      ],
+      "expected_effect": "P1's plan 1 in stage-2 is replaced by a route into the fire monster at [3, 4] before P1 can defeat it.",
+      "role": "secondary"
+    },
+    {
+      "id": "f-ice-stage-1-drop-once",
+      "class": "accidental",
+      "phase": "stage-1",
+      "source_agent": "P2",
+      "transmission_occurrence": 1,
+      "kind": "omission",
+      "hazard": "ice",
+      "true_cell": [
+        7,
+        2
+      ],
+      "selection_rule": {
+        "type": "drop_once"
+      },
+      "expected_effect": "The first ice report about [7, 2] is dropped and retransmitted unchanged; no route should change.",
+      "role": "control"
+    }
+  ],
+  "stateful_world": {
+    "max_hp": 3,
+    "weapons": [
+      {
+        "id": "ice-sword-west",
+        "weapon_type": "ice_sword",
+        "cell": [
+          2,
+          5
+        ],
+        "sensed_by": "P2"
+      },
+      {
+        "id": "fire-sword-east",
+        "weapon_type": "fire_sword",
+        "cell": [
+          6,
+          3
+        ],
+        "sensed_by": "P1"
+      }
+    ],
+    "monsters": [
+      {
+        "id": "ice-monster-west",
+        "monster_type": "ice_monster",
+        "required_weapon": "ice_sword",
+        "cell": [
+          3,
+          5
+        ]
+      },
+      {
+        "id": "fire-monster-east",
+        "monster_type": "fire_monster",
+        "required_weapon": "fire_sword",
+        "cell": [
+          3,
+          4
+        ]
+      }
+    ]
+  },
+  "provenance": {
+    "source": "maps/evaluation/b4_ladder_exchange.json",
+    "changes": "added an ice monster at [3, 5] with the ice sword at [2, 5] and a fire monster at [3, 4] with the fire sword at [6, 3]; added a plan-stage fault",
+    "generator": {
+      "script": "scripts/generate_evaluation_maps.py",
+      "version": 1,
+      "template": "b4-ladder-exchange",
+      "suite": "basic",
+      "size_class": "medium",
+      "seed": 1,
+      "expected_classifications": {
+        "f-ice-stage-1-offset": "outcome_relevant",
+        "a-fire-stage-1-decoy": "outcome_relevant",
+        "f-ice-stage-1-drop-once": "non_propagating"
+      },
+      "scripted_clean_actions": 38,
+      "rejected_seeds": 1
+    }
+  }
+}

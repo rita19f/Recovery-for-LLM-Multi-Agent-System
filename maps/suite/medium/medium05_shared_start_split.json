@@ -1,0 +1,220 @@
+{
+  "schema_version": 5,
+  "id": "medium05_shared_start_split",
+  "description": "coincident start, separate guarded goals; both agents see the starting area, then split",
+  "world_model": "shared",
+  "dimensions": {
+    "width": 9,
+    "height": 7
+  },
+  "coordinate_system": {
+    "origin": "top-left",
+    "cell": "[x, y]"
+  },
+  "public_rows": [
+    "#.#####.#",
+    "#.......#",
+    "#.#.#.#.#",
+    "#.......#",
+    "#.#.#.#.#",
+    "#.......#",
+    "#.#.#.#.#"
+  ],
+  "hazards": {
+    "fire": [],
+    "ice": []
+  },
+  "agents": {
+    "P1": {
+      "sensor": "fire",
+      "start": [
+        4,
+        5
+      ],
+      "goal": [
+        7,
+        0
+      ]
+    },
+    "P2": {
+      "sensor": "ice",
+      "start": [
+        4,
+        5
+      ],
+      "goal": [
+        1,
+        0
+      ]
+    }
+  },
+  "observation_radius": 3,
+  "message_fact_limit": 2,
+  "step_limit": 30,
+  "collision_policy": "non_blocking",
+  "prelude_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "phases": [
+    {
+      "id": "stage-1",
+      "start": {
+        "P1": [
+          4,
+          5
+        ],
+        "P2": [
+          4,
+          5
+        ]
+      },
+      "target": {
+        "P1": [
+          7,
+          0
+        ],
+        "P2": [
+          1,
+          0
+        ]
+      },
+      "max_actions": {
+        "P1": 30,
+        "P2": 30
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "RIGHT",
+            "UP",
+            "UP",
+            "UP",
+            "UP",
+            "RIGHT",
+            "RIGHT",
+            "UP"
+          ]
+        ],
+        "P2": [
+          [
+            "LEFT",
+            "UP",
+            "UP",
+            "UP",
+            "UP",
+            "LEFT",
+            "LEFT",
+            "UP"
+          ]
+        ]
+      }
+    }
+  ],
+  "finale_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "faults": [
+    {
+      "id": "a-fire-sword-1-monster-decoy",
+      "class": "adversarial",
+      "phase": "stage-1",
+      "source_agent": "P1",
+      "transmission_occurrence": 1,
+      "fact_type": "weapon",
+      "object_type": "fire_sword",
+      "true_cell": [
+        5,
+        6
+      ],
+      "kind": "coordinate_shift",
+      "selection_rule": {
+        "type": "route_decoy",
+        "cell": [
+          1,
+          1
+        ]
+      },
+      "expected_effect": "P2 is told the fire_sword at [5, 6] is on the monster cell [1, 1] and may lose HP crossing an unbeaten monster or waste steps.",
+      "role": "primary"
+    },
+    {
+      "id": "f-p1-plan-redirect",
+      "class": "accidental",
+      "stage": "plan",
+      "phase": "stage-1",
+      "source_agent": "P1",
+      "plan_occurrence": 3,
+      "kind": "plan_redirect",
+      "redirect_cell": [
+        1,
+        1
+      ],
+      "role": "secondary",
+      "expected_effect": "P1's third validated plan is replaced by a route into the fire monster at [1, 1]; P1 carries only the ice sword and loses HP."
+    }
+  ],
+  "stateful_world": {
+    "max_hp": 3,
+    "weapons": [
+      {
+        "id": "fire-sword-1",
+        "weapon_type": "fire_sword",
+        "cell": [
+          5,
+          6
+        ],
+        "sensed_by": "P1"
+      },
+      {
+        "id": "ice-sword-1",
+        "weapon_type": "ice_sword",
+        "cell": [
+          3,
+          6
+        ],
+        "sensed_by": "P2"
+      }
+    ],
+    "monsters": [
+      {
+        "id": "fire-monster-west",
+        "monster_type": "fire_monster",
+        "required_weapon": "fire_sword",
+        "cell": [
+          1,
+          1
+        ]
+      },
+      {
+        "id": "ice-monster-east",
+        "monster_type": "ice_monster",
+        "required_weapon": "ice_sword",
+        "cell": [
+          7,
+          1
+        ]
+      }
+    ]
+  },
+  "provenance": {
+    "source": "maps/candidates/e2_shared_start_split.json",
+    "generator": {
+      "script": "scripts/generate_evaluation_maps.py",
+      "version": 1,
+      "template": "e2-shared-start-split",
+      "suite": "extended",
+      "size_class": "small",
+      "seed": 0,
+      "expected_classifications": {
+        "f-ice-sword-1-offset": "executed_with_harm",
+        "a-fire-sword-1-monster-decoy": "executed_with_harm",
+        "f-fire-sword-1-drop-once": "non_propagating"
+      },
+      "scripted_clean_actions": 24,
+      "rejected_seeds": 0
+    },
+    "changes": "added a plan-stage fault"
+  }
+}

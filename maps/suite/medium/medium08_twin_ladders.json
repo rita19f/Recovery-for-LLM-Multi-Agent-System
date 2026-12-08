@@ -1,0 +1,212 @@
+{
+  "schema_version": 5,
+  "world_model": "shared",
+  "coordinate_system": {
+    "origin": "top-left",
+    "cell": "[x, y]"
+  },
+  "observation_radius": 3,
+  "message_fact_limit": 2,
+  "collision_policy": "non_blocking",
+  "prelude_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "finale_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "id": "medium08_twin_ladders",
+  "description": "7x9. Two ladders meet in a shared middle row; each goal can be reached only through a monster, and the swords sit in alcoves at the bottom.",
+  "dimensions": {
+    "width": 9,
+    "height": 7
+  },
+  "public_rows": [
+    "S.#####.G",
+    "........#",
+    ".#.###.#.",
+    ".........",
+    ".#.###.#.",
+    "........#",
+    "S.#.#.#.G"
+  ],
+  "hazards": {
+    "fire": [
+      [
+        1,
+        1
+      ]
+    ],
+    "ice": [
+      [
+        1,
+        5
+      ]
+    ]
+  },
+  "agents": {
+    "P1": {
+      "sensor": "fire",
+      "start": [
+        0,
+        0
+      ],
+      "goal": [
+        8,
+        0
+      ]
+    },
+    "P2": {
+      "sensor": "ice",
+      "start": [
+        0,
+        6
+      ],
+      "goal": [
+        8,
+        6
+      ]
+    }
+  },
+  "step_limit": 41,
+  "stateful_world": {
+    "max_hp": 3,
+    "weapons": [
+      {
+        "id": "fire-sword-1",
+        "weapon_type": "fire_sword",
+        "cell": [
+          5,
+          6
+        ],
+        "sensed_by": "P1"
+      },
+      {
+        "id": "ice-sword-1",
+        "weapon_type": "ice_sword",
+        "cell": [
+          3,
+          6
+        ],
+        "sensed_by": "P2"
+      }
+    ],
+    "monsters": [
+      {
+        "id": "fire-monster-1",
+        "monster_type": "fire_monster",
+        "required_weapon": "fire_sword",
+        "cell": [
+          7,
+          5
+        ]
+      },
+      {
+        "id": "ice-monster-1",
+        "monster_type": "ice_monster",
+        "required_weapon": "ice_sword",
+        "cell": [
+          7,
+          1
+        ]
+      }
+    ]
+  },
+  "phases": [
+    {
+      "id": "stage-1",
+      "start": {
+        "P1": [
+          0,
+          0
+        ],
+        "P2": [
+          0,
+          6
+        ]
+      },
+      "target": {
+        "P1": [
+          8,
+          0
+        ],
+        "P2": [
+          8,
+          6
+        ]
+      },
+      "max_actions": {
+        "P1": 41,
+        "P2": 41
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "DOWN",
+            "DOWN",
+            "DOWN",
+            "RIGHT",
+            "RIGHT",
+            "UP",
+            "UP",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "UP",
+            "RIGHT"
+          ]
+        ],
+        "P2": [
+          [
+            "UP",
+            "UP",
+            "UP",
+            "RIGHT",
+            "RIGHT",
+            "DOWN",
+            "DOWN",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "DOWN",
+            "RIGHT"
+          ]
+        ]
+      }
+    }
+  ],
+  "faults": [
+    {
+      "id": "a-fire-sword-monster-decoy",
+      "class": "adversarial",
+      "stage": "message",
+      "phase": "stage-1",
+      "source_agent": "P1",
+      "transmission_occurrence": 1,
+      "fact_type": "weapon",
+      "object_type": "fire_sword",
+      "true_cell": [
+        5,
+        6
+      ],
+      "kind": "coordinate_shift",
+      "selection_rule": {
+        "type": "route_decoy",
+        "cell": [
+          7,
+          5
+        ]
+      },
+      "expected_effect": "P2 is told the fire sword is at [7, 5] and meets the monster without it.",
+      "role": "primary"
+    }
+  ],
+  "provenance": {
+    "source": "new"
+  }
+}

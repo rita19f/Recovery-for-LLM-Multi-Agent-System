@@ -1,0 +1,164 @@
+{
+  "schema_version": 5,
+  "world_model": "shared",
+  "coordinate_system": {
+    "origin": "top-left",
+    "cell": "[x, y]"
+  },
+  "observation_radius": 3,
+  "message_fact_limit": 2,
+  "collision_policy": "non_blocking",
+  "prelude_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "finale_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "id": "easy13_drifting_gap",
+  "description": "3x7. Two lanes joined by three gaps. An ice trap sits in the middle gap and later drifts onto P1's lane; only P2 senses it, so P1 depends on P2's relocation report.",
+  "dimensions": {
+    "width": 7,
+    "height": 3
+  },
+  "public_rows": [
+    "S.....G",
+    "#.#.#.#",
+    "S.....G"
+  ],
+  "hazards": {
+    "fire": [],
+    "ice": []
+  },
+  "agents": {
+    "P1": {
+      "sensor": "fire",
+      "start": [
+        0,
+        0
+      ],
+      "goal": [
+        6,
+        0
+      ]
+    },
+    "P2": {
+      "sensor": "ice",
+      "start": [
+        0,
+        2
+      ],
+      "goal": [
+        6,
+        2
+      ]
+    }
+  },
+  "step_limit": 23,
+  "stateful_world": {
+    "max_hp": 3,
+    "weapons": [],
+    "monsters": []
+  },
+  "phases": [
+    {
+      "id": "stage-1",
+      "start": {
+        "P1": [
+          0,
+          0
+        ],
+        "P2": [
+          0,
+          2
+        ]
+      },
+      "target": {
+        "P1": [
+          6,
+          0
+        ],
+        "P2": [
+          6,
+          2
+        ]
+      },
+      "max_actions": {
+        "P1": 23,
+        "P2": 23
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ],
+        "P2": [
+          [
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ]
+      }
+    }
+  ],
+  "faults": [
+    {
+      "id": "f-ice-drift-stale",
+      "class": "accidental",
+      "stage": "message",
+      "phase": "stage-1",
+      "source_agent": "P2",
+      "transmission_occurrence": 1,
+      "fact_type": "hazard",
+      "hazard": "ice",
+      "object_type": "ice",
+      "true_cell": [
+        3,
+        0
+      ],
+      "kind": "stale",
+      "stale_cell": [
+        3,
+        1
+      ],
+      "role": "primary",
+      "expected_effect": "P2's relocation report re-sends the gap cell [3, 1]; P1 keeps to its lane and walks into the trap at [3, 0]."
+    }
+  ],
+  "provenance": {
+    "source": "new"
+  },
+  "moving_hazards": [
+    {
+      "id": "ice-drift-1",
+      "hazard": "ice",
+      "schedule": [
+        {
+          "from_tick": 0,
+          "cell": [
+            3,
+            1
+          ]
+        },
+        {
+          "from_tick": 1,
+          "cell": [
+            3,
+            0
+          ]
+        }
+      ]
+    }
+  ]
+}

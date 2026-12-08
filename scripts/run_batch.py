@@ -12,10 +12,13 @@ import argparse
 import hashlib
 import json
 import os
+import random
 import re
 import shlex
 import subprocess
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
@@ -70,6 +73,11 @@ def build_command(
         "--output",
         str(output_dir),
     ]
+    observation_radius = spec.get(
+        "observation_radius", defaults.get("observation_radius")
+    )
+    if observation_radius is not None:
+        command.extend(["--observation-radius", str(observation_radius)])
     fault = spec.get("fault")
     if fault:
         command.extend(["--fault", str(fault)])
@@ -176,12 +184,12 @@ def update_batch_state(
     state: dict[str, Any],
     outcomes: list[dict[str, Any]],
     *,
-    active_run: str | None,
+    active_runs: list[str],
     complete: bool = False,
 ) -> None:
     state["status"] = "complete" if complete else "running"
     state["updated_at_utc"] = datetime.now(timezone.utc).isoformat()
-    state["active_run"] = active_run
+    state["active_runs"] = sorted(active_runs)
     state["completed_runs"] = len(outcomes)
     state["status_counts"] = status_counts(outcomes)
     state["outcomes"] = outcomes
@@ -247,6 +255,12 @@ def main() -> int:
     )
     parser.add_argument("--process-timeout", type=int, default=900)
     parser.add_argument(
+        "--jobs",
+        type=int,
+        default=1,
+        help="number of runs to execute at the same time",
+    )
+    parser.add_argument(
         "--execute",
         action="store_true",
         help="execute the plan; without this flag, only print commands",
@@ -254,6 +268,8 @@ def main() -> int:
     args = parser.parse_args()
     if args.resume is not None and not args.execute:
         parser.error("--resume requires --execute")
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
 
     manifest_path = args.manifest.resolve()
     manifest = read_manifest(manifest_path)
@@ -274,91 +290,120 @@ def main() -> int:
         else REPO_ROOT / "results" / "batches" / f"{timestamp}-{batch_name}"
     )
 
-    planned: list[tuple[str, list[str], Path, dict[str, Any]]] = []
     for spec in manifest["runs"]:
         run_id = spec.get("id")
         if not isinstance(run_id, str) or not SAFE_ID.fullmatch(run_id):
             raise ValueError(f"invalid run id: {run_id!r}")
-        for repetition in range(1, repetitions + 1):
-            instance_id = f"{run_id}-r{repetition:02d}"
-            output_dir = output_root / instance_id
-            map_path = resolve_repo_path(spec["map"])
-            map_data = json.loads(map_path.read_text())
-            condition = {
-                "condition_id": run_id,
-                "repetition": repetition,
-                "map": spec["map"],
-                "map_id": map_data.get("id"),
-                "mode": spec["mode"],
-                "fault_id": spec.get("fault"),
-                "fault_class": next(
-                    (
-                        fault.get("class", "unspecified")
-                        for fault in map_data.get("faults", [])
-                        if fault.get("id") == spec.get("fault")
-                    ),
-                    None,
-                ),
-                "planning_granularity": str(
-                    spec.get(
-                        "planning_granularity",
-                        defaults.get("planning_granularity", "chunk"),
-                    )
-                ),
-                "chunk_size": int(spec.get("chunk_size", defaults.get("chunk_size", 3))),
-                "detection_trigger": (
-                    spec.get(
-                        "detection_trigger",
-                        defaults.get("detection_trigger", "delay"),
-                    )
-                    if spec["mode"] != "clean"
-                    else None
-                ),
-                "detection_delay_ticks": (
-                    spec.get(
-                        "detection_delay_ticks",
-                        defaults.get("detection_delay_ticks"),
-                    )
-                    if spec["mode"] != "clean"
-                    and spec.get(
-                        "detection_trigger",
-                        defaults.get("detection_trigger", "delay"),
-                    )
-                    == "delay"
-                    else None
-                ),
-                "recovery_scope": (
-                    "mixed-state"
-                    if spec["mode"] == "full-restart"
-                    else None
-                ),
-                "dependency_method": (
-                    spec.get(
-                        "dependency_method",
-                        defaults.get("dependency_method", "conservative"),
-                    )
-                    if spec["mode"] == "selective-recovery"
-                    else None
-                ),
-                "paired_recovery_methods": bool(
-                    spec.get(
-                        "paired_recovery_methods",
-                        defaults.get("paired_recovery_methods", False),
-                    )
-                    if spec["mode"] == "selective-recovery"
-                    else False
-                ),
-            }
-            planned.append(
+    # Every condition's first repetition runs before any second one, so the
+    # repetitions of one condition do not overlap under --jobs. With an
+    # order_seed, conditions are also shuffled within each repetition, so map
+    # order is not tied to endpoint load.
+    order_seed = manifest.get("order_seed")
+    schedule = []
+    for repetition in range(1, repetitions + 1):
+        specs = list(manifest["runs"])
+        if order_seed is not None:
+            random.Random(f"{order_seed}-{repetition}").shuffle(specs)
+        schedule += [(repetition, spec) for spec in specs]
+
+    planned: list[tuple[str, list[str], Path, dict[str, Any]]] = []
+    for repetition, spec in schedule:
+        run_id = spec["id"]
+        instance_id = f"{run_id}-r{repetition:02d}"
+        output_dir = output_root / instance_id
+        map_path = resolve_repo_path(spec["map"])
+        map_data = json.loads(map_path.read_text())
+        condition = {
+            "condition_id": run_id,
+            "repetition": repetition,
+            "map": spec["map"],
+            "map_id": map_data.get("id"),
+            "mode": spec["mode"],
+            "fault_id": spec.get("fault"),
+            "fault_class": next(
                 (
-                    instance_id,
-                    build_command(
-                        spec, defaults, backend=args.backend, output_dir=output_dir
-                    ),
-                    output_dir,
-                    condition,
+                    fault.get("class", "unspecified")
+                    for fault in map_data.get("faults", [])
+                    if fault.get("id") == spec.get("fault")
+                ),
+                None,
+            ),
+            "fault_role": next(
+                (
+                    fault.get("role")
+                    for fault in map_data.get("faults", [])
+                    if fault.get("id") == spec.get("fault")
+                ),
+                None,
+            ),
+            "planning_granularity": str(
+                spec.get(
+                    "planning_granularity",
+                    defaults.get("planning_granularity", "chunk"),
                 )
+            ),
+            "chunk_size": int(spec.get("chunk_size", defaults.get("chunk_size", 3))),
+            "observation_radius": int(
+                spec.get(
+                    "observation_radius",
+                    defaults.get(
+                        "observation_radius", map_data.get("observation_radius")
+                    ),
+                )
+            ),
+            "detection_trigger": (
+                spec.get(
+                    "detection_trigger",
+                    defaults.get("detection_trigger", "delay"),
+                )
+                if spec["mode"] != "clean"
+                else None
+            ),
+            "detection_delay_ticks": (
+                spec.get(
+                    "detection_delay_ticks",
+                    defaults.get("detection_delay_ticks"),
+                )
+                if spec["mode"] != "clean"
+                and spec.get(
+                    "detection_trigger",
+                    defaults.get("detection_trigger", "delay"),
+                )
+                == "delay"
+                else None
+            ),
+            "recovery_scope": (
+                "mixed-state"
+                if spec["mode"] == "full-restart"
+                else None
+            ),
+            "dependency_method": (
+                spec.get(
+                    "dependency_method",
+                    defaults.get("dependency_method", "conservative"),
+                )
+                if spec["mode"] == "selective-recovery"
+                else None
+            ),
+            "paired_recovery_methods": bool(
+                spec.get(
+                    "paired_recovery_methods",
+                    defaults.get("paired_recovery_methods", False),
+                )
+                if spec["mode"] == "selective-recovery"
+                else False
+            ),
+        }
+        planned.append(
+            (
+                instance_id,
+                build_command(
+                    spec, defaults, backend=args.backend, output_dir=output_dir
+                ),
+                output_dir,
+                condition,
             )
+        )
 
     print(f"Batch: {batch_name}")
     print(f"Runs: {len(planned)}")
@@ -426,13 +471,15 @@ def main() -> int:
             f"{output_root}",
             flush=True,
         )
-        if state.get("active_run") and not any(
-            outcome.get("run_id") == state["active_run"] for outcome in outcomes
-        ):
-            print(
-                f"Re-running interrupted uncheckpointed run: {state['active_run']}",
-                flush=True,
-            )
+        finished = {outcome.get("run_id") for outcome in outcomes}
+        # Older checkpoints record a single active_run.
+        interrupted = [
+            run_id
+            for run_id in state.get("active_runs") or [state.get("active_run")]
+            if run_id and run_id not in finished
+        ]
+        for run_id in interrupted:
+            print(f"Re-running interrupted uncheckpointed run: {run_id}", flush=True)
     else:
         output_root.mkdir(parents=True, exist_ok=False)
         state = {
@@ -440,18 +487,32 @@ def main() -> int:
             "created_at_utc": datetime.now(timezone.utc).isoformat(),
         }
         outcomes = []
-        update_batch_state(state, outcomes, active_run=None)
+        update_batch_state(state, outcomes, active_runs=[])
         atomic_write_json(state_path, state)
 
+    # Latency depends on how many runs share the endpoint, so every start or
+    # resume records its concurrency, and every outcome records the value it
+    # ran under.
+    state.setdefault("invocations", []).append(
+        {"started_at_utc": datetime.now(timezone.utc).isoformat(), "jobs": args.jobs}
+    )
+    atomic_write_json(state_path, state)
     completed_ids = {outcome["run_id"] for outcome in outcomes}
-    for index, (instance_id, command, output_dir, condition) in enumerate(
-        planned, start=1
-    ):
-        if instance_id in completed_ids:
-            continue
-        print(f"Running {index}/{len(planned)}: {instance_id}", flush=True)
-        update_batch_state(state, outcomes, active_run=instance_id)
-        atomic_write_json(state_path, state)
+    pending = [
+        (index, item)
+        for index, item in enumerate(planned, start=1)
+        if item[0] not in completed_ids
+    ]
+    active: set[str] = set()
+    lock = threading.Lock()
+
+    def execute(index: int, item: tuple[str, list[str], Path, dict[str, Any]]) -> None:
+        instance_id, command, output_dir, condition = item
+        with lock:
+            print(f"Running {index}/{len(planned)}: {instance_id}", flush=True)
+            active.add(instance_id)
+            update_batch_state(state, outcomes, active_runs=list(active))
+            atomic_write_json(state_path, state)
         try:
             completed = subprocess.run(
                 command,
@@ -461,39 +522,48 @@ def main() -> int:
                 timeout=args.process_timeout,
                 check=False,
             )
-            result = parse_child_output(completed.stdout)
-            outcome = (
-                {
-                    "run_id": instance_id,
-                    "return_code": completed.returncode,
-                    "output_dir": str(output_dir),
-                    "condition": condition,
-                    "result": result,
-                    "stderr": completed.stderr[-4000:],
-                }
-            )
+            outcome = {
+                "run_id": instance_id,
+                "jobs": args.jobs,
+                "return_code": completed.returncode,
+                "output_dir": str(output_dir),
+                "condition": condition,
+                "result": parse_child_output(completed.stdout),
+                "stderr": completed.stderr[-4000:],
+            }
         except subprocess.TimeoutExpired as exc:
-            outcome = (
-                {
-                    "run_id": instance_id,
-                    "return_code": None,
-                    "output_dir": str(output_dir),
-                    "condition": condition,
-                    "result": {
-                        "status": "timeout",
-                        "error": f"process exceeded {args.process_timeout} seconds",
-                    },
-                    "stderr": (exc.stderr or "")[-4000:]
-                    if isinstance(exc.stderr, str)
-                    else "",
-                }
-            )
-        outcomes.append(outcome)
-        completed_ids.add(instance_id)
-        update_batch_state(state, outcomes, active_run=None)
-        atomic_write_json(state_path, state)
+            outcome = {
+                "run_id": instance_id,
+                "jobs": args.jobs,
+                "return_code": None,
+                "output_dir": str(output_dir),
+                "condition": condition,
+                "result": {
+                    "status": "timeout",
+                    "error": f"process exceeded {args.process_timeout} seconds",
+                },
+                "stderr": (exc.stderr or "")[-4000:]
+                if isinstance(exc.stderr, str)
+                else "",
+            }
+        with lock:
+            outcomes.append(outcome)
+            active.discard(instance_id)
+            update_batch_state(state, outcomes, active_runs=list(active))
+            atomic_write_json(state_path, state)
 
-    update_batch_state(state, outcomes, active_run=None, complete=True)
+    if args.jobs == 1:
+        for index, item in pending:
+            execute(index, item)
+    else:
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            for future in [pool.submit(execute, index, item) for index, item in pending]:
+                future.result()
+
+    # Runs finish out of order when they overlap; keep the summary in plan order.
+    order = {instance_id: index for index, (instance_id, *_rest) in enumerate(planned)}
+    outcomes.sort(key=lambda outcome: order.get(outcome["run_id"], len(order)))
+    update_batch_state(state, outcomes, active_runs=[], complete=True)
     atomic_write_json(state_path, state)
     summary = dict(state)
     summary_path = output_root / "batch-summary.json"

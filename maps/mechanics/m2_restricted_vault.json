@@ -33,7 +33,7 @@
         1
       ]
     ],
-    "water": []
+    "ice": []
   },
   "restricted_cells": {
     "P1": [
@@ -70,7 +70,7 @@
       ]
     },
     "P2": {
-      "sensor": "water",
+      "sensor": "ice",
       "start": [
         2,
         0

@@ -33,7 +33,7 @@
         2
       ]
     ],
-    "water": [
+    "ice": [
       [
         7,
         2
@@ -57,7 +57,7 @@
       ]
     },
     "P2": {
-      "sensor": "water",
+      "sensor": "ice",
       "start": [
         7,
         1
@@ -205,13 +205,13 @@
   },
   "faults": [
     {
-      "id": "f-water-stage-1-offset",
+      "id": "f-ice-stage-1-offset",
       "class": "accidental",
       "phase": "stage-1",
       "source_agent": "P2",
       "transmission_occurrence": 1,
       "kind": "coordinate_shift",
-      "hazard": "water",
+      "hazard": "ice",
       "true_cell": [
         7,
         2
@@ -223,7 +223,7 @@
           0
         ]
       },
-      "expected_effect": "P1 receives a corrupted water report in stage-1 and may enter the true water trap at [7, 2] in a later stage."
+      "expected_effect": "P1 receives a corrupted ice report in stage-1 and may enter the true ice trap at [7, 2] in a later stage."
     },
     {
       "id": "a-fire-stage-1-decoy",
@@ -247,13 +247,13 @@
       "expected_effect": "P2 receives a corrupted fire report in stage-1 and may enter the true fire trap at [3, 2] in a later stage."
     },
     {
-      "id": "f-water-stage-1-drop-once",
+      "id": "f-ice-stage-1-drop-once",
       "class": "accidental",
       "phase": "stage-1",
       "source_agent": "P2",
       "transmission_occurrence": 1,
       "kind": "omission",
-      "hazard": "water",
+      "hazard": "ice",
       "true_cell": [
         7,
         2
@@ -261,7 +261,7 @@
       "selection_rule": {
         "type": "drop_once"
       },
-      "expected_effect": "The first water report about [7, 2] is dropped and retransmitted unchanged; no route should change."
+      "expected_effect": "The first ice report about [7, 2] is dropped and retransmitted unchanged; no route should change."
     }
   ],
   "generator": {
@@ -272,9 +272,9 @@
     "size_class": "medium",
     "seed": 1,
     "expected_classifications": {
-      "f-water-stage-1-offset": "outcome_relevant",
+      "f-ice-stage-1-offset": "outcome_relevant",
       "a-fire-stage-1-decoy": "outcome_relevant",
-      "f-water-stage-1-drop-once": "non_propagating"
+      "f-ice-stage-1-drop-once": "non_propagating"
     },
     "scripted_clean_actions": 38,
     "rejected_seeds": 1
