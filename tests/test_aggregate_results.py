@@ -244,7 +244,7 @@ class AggregateResultsTest(unittest.TestCase):
         self.assertEqual(summary["delta_total_tokens_mean"], 30.0)
         self.assertEqual(summary["full_restart_wasted_total_tokens_mean"], 10.0)
 
-    def test_forked_scopes_become_one_record_per_scope(self) -> None:
+    def test_mixed_state_scope_is_aggregated_with_failed_runs(self) -> None:
         from recovery_harness import ScriptedBackend, run_experiment, write_run
 
         data = json.loads(
@@ -261,7 +261,7 @@ class AggregateResultsTest(unittest.TestCase):
             planning_granularity="chunk",
             chunk_size=3,
             detection_trigger="after-fault-linked-harm",
-            recovery_scope="both",
+            recovery_scope="mixed-state",
         )
         condition = {
             "map_id": data["id"],
@@ -271,7 +271,7 @@ class AggregateResultsTest(unittest.TestCase):
             "planning_granularity": "chunk",
             "chunk_size": 3,
             "detection_trigger": "after-fault-linked-harm",
-            "recovery_scope": "both",
+            "recovery_scope": "mixed-state",
         }
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -308,41 +308,27 @@ class AggregateResultsTest(unittest.TestCase):
         self.assertEqual(
             [(row["run_id"], row["recovery_scope"]) for row in rows],
             [
-                ("forked-r01", "environment-reset"),
-                ("forked-r01", "agent-only"),
-                ("failed-r01", "environment-reset"),
-                ("failed-r01", "agent-only"),
+                ("forked-r01", "mixed-state"),
+                ("failed-r01", "mixed-state"),
             ],
         )
-        reset_row, agent_row = rows[0], rows[1]
+        restart_row = rows[0]
         prefix_actions = result["detection"]["executed_action_count"]
-        self.assertTrue(reset_row["full_health_success"])
-        self.assertEqual(reset_row["irreversible_damage"], 0)
-        self.assertEqual(reset_row["wasted_executed_actions"], prefix_actions)
-        self.assertFalse(agent_row["full_health_success"])
-        self.assertEqual(agent_row["irreversible_damage"], 1)
-        self.assertEqual(agent_row["retained_executed_actions"], prefix_actions)
+        self.assertFalse(restart_row["full_health_success"])
+        self.assertEqual(restart_row["irreversible_damage"], 1)
+        self.assertEqual(restart_row["wasted_executed_actions"], prefix_actions)
+        self.assertEqual(restart_row["retained_executed_actions"], 0)
 
-        # Both pairs share the same faulty prefix and no-recovery baseline.
         self.assertEqual(
             [pair["recovery_scope"] for pair in pairs],
-            ["environment-reset", "agent-only"],
-        )
-        self.assertEqual(pairs[0]["detection_tick"], pairs[1]["detection_tick"])
-        self.assertEqual(
-            pairs[0]["no_recovery_executed_actions"],
-            pairs[1]["no_recovery_executed_actions"],
+            ["mixed-state"],
         )
 
-        # The failed run stays in the denominator of each scope condition.
         by_scope = {item["recovery_scope"]: item for item in condition_rows(rows)}
-        self.assertEqual(by_scope["environment-reset"]["n_planned"], 2)
-        self.assertEqual(by_scope["environment-reset"]["n_error"], 1)
+        self.assertEqual(by_scope["mixed-state"]["n_planned"], 2)
+        self.assertEqual(by_scope["mixed-state"]["n_error"], 1)
         self.assertEqual(
-            by_scope["environment-reset"]["full_health_success_rate_all_runs"], 0.5
-        )
-        self.assertEqual(
-            by_scope["agent-only"]["full_health_success_rate_all_runs"], 0.0
+            by_scope["mixed-state"]["full_health_success_rate_all_runs"], 0.0
         )
 
     def test_paired_summary_reports_trigger_rate_and_observed_subset(

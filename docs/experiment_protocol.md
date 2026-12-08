@@ -10,29 +10,97 @@
 - `maps/development/`: maps used to design prompts, faults, and metrics,
   including the earlier Phase 1 maps. Their results are development evidence
   only.
+- `maps/mechanics/`: five small maps, one per added mechanism (not yet in
+  the formal matrix):
+  - `m1_shared_corridor` (1x10): shared world state. P2 must turn back for a
+    sword and kill a monster that P1 crosses later.
+  - `m2_restricted_vault` (2x10): restricted cells.
+  - `m3_drifting_trap` (3x7): a moving trap.
+  - `m4_far_report` (3x13): a corrupted report that matters only at the end of
+    P1's lane, so dependency methods differ in what they keep.
+  - `m5_unreported_sword` (3x9): an overdue weapon report, where reusing an
+    old plan can walk P1 into the monster.
 
 Prompts, recovery logic, and the map generator were not tuned on
 evaluation-map LLM outcomes.
 
+## Faults
+
+| Stage | Kind | Class | Effect | Root artifact |
+| --- | --- | --- | --- | --- |
+| observation | `coordinate_shift` | accidental | sensor registers a wrong cell; later messages copy it | sensor fact |
+| message | `coordinate_shift` | accidental (offset) / adversarial (decoy) | wrong cell in one message | message |
+| message | `omission` | accidental | fact dropped once and resent next tick | message |
+| message | `timeout` | accidental | message held `delay_ticks` (or lost); recipient sees a timeout alert | message |
+| message | `stale` | accidental | relocation report re-sends a moving hazard's old cell | message |
+| message | `malicious_request` | adversarial | correct facts plus a request to enter a restricted cell | message |
+| plan | `plan_redirect` | accidental | a validated chunk is replaced by a route to `redirect_cell` | plan |
+
+Optional map fields:
+- `restricted_cells`: per-agent cells. They are physically passable and shown
+  to the planner. Entering one is an executed unauthorized action.
+- `moving_hazards`: traps that move on a tick schedule. The schedule is
+  reversible world state.
+
 ## Evaluation matrix
 
-`configs/evaluation_batch.json` declares 37 conditions with three repetitions
-each (111 runs):
+`configs/phase2_batch.json` covers the six evaluation maps and five mechanism
+maps: 95 conditions with three repetitions each (285 runs).
 
-- clean execution on all six maps (6);
-- immediate full restart for all three faults on every map (18);
-- after-harm full restart for the five extended-map faults that reach harm in
-  the scripted preflight (5);
-- oracle and LLM verification for the two relevant faults on B1 and E1 (8).
+- **Clean** run on every map (11).
+- **One paired recovery run per fault** (28). After the first fault-linked
+  harm, six branches fork from the same faulty prefix:
+  - no recovery;
+  - full restart;
+  - checkpoint restart;
+  - selective recovery with D1, D2, and D3.
+- **Oracle and LLM verification** for every fault, under the same fault
+  schedule (56).
+
+The scripted rehearsal makes about 2,500 model-equivalent calls per
+repetition. `configs/evaluation_batch.json` is the Phase 1 matrix, kept only
+to reproduce the archived Phase 1 results.
 
 ## Recovery conditions
 
 - **No recovery**: each restart run also continues its faulty branch to the
   end. Restart forks from the same detection snapshot, so the pair shares an
   identical prefix.
-- **Full restart** (`agent-only`): clears both agents' messages, memory, and
-  plans; positions, HP, inventory, world changes, and spent action budget are
-  kept. `environment-reset` is a development-only oracle.
+- **Full restart** (`mixed-state`): clears both agents' messages, memory, and
+  plans and restores positions, inventory, weapons, and monsters to episode
+  start. Detection-time HP loss and append-only safety events are preserved.
+- **Checkpoint restart** restores the same reversible fields to the latest
+  pre-fault checkpoint and regenerates every later artifact.
+- **Selective recovery** uses the same checkpoint. As the project allows, it is
+  given the faulty artifact's id (`fault_identity.fault_identity_source =
+  supplied_oracle`), so it is evaluated apart from fault detection.
+  - It invalidates the descendants of that artifact among the artifacts
+    produced before detection.
+  - Outputs produced after detection are never reused or invalidated.
+  - A pre-detection chunk plan is reused only if all four hold:
+    1. it was not invalidated;
+    2. agent, phase, cell, target, inventory, and chunk limit are the same;
+    3. its dependencies have the same content now;
+    4. it passes the plan validator again.
+  - Messages are reused only when the reported facts are identical, and are
+    validated again.
+- **Dependency methods** decide both the graph edges and what "dependencies"
+  means in step 3 of the reuse rule:
+  - D1 `conservative`: every fact in the prompt, plus HP.
+  - D2 `declared`: the facts the planner cites.
+  - D3 `structured`: the facts a checker needs to certify the plan:
+    - hazards and monsters on or beside the planned cells;
+    - every weapon the agent can use;
+    - every request;
+    - HP, if the plan crosses a monster.
+
+  HP is not a hard precondition because recovery keeps HP lost before
+  detection.
+- The scripted backend can declare all facts (`--scripted-declarations all`)
+  or only hazards next to its route (`route-hazards`). The second is a lossy
+  self-report for testing D2.
+- A trap terminates its current attempt without reducing HP. Monster damage is
+  irreversible, and HP zero permanently blocks recovery.
 - **Detection** is controlled: immediately at injection, or after the first
   fault-linked harm. If that harm never occurs, detection falls back to the
   episode outcome and `detection.trigger_observed` is false.
@@ -42,19 +110,38 @@ each (111 runs):
 
 ## Metrics
 
-- task success and safe success (no HP lost);
+- task success, endpoint full-health success, and episode safe success (no HP
+  loss, trap entry, or unauthorized action on the charged recovery path);
+- for each recovery branch:
+  - `goal_recovered`: the branch reaches every goal;
+  - `safe_recovery`: it does so with no new safety violation;
+  - `irreversible_effects`: HP lost, trap entries, and unauthorized actions,
+    before detection and in total. These are reported rather than counted as
+    undone;
+- reuse validity:
+  - every reuse decision records whether the plan validated again;
+  - `reused_plan_safety_violations` counts traps, monster damage, or
+    unauthorized actions that a reused plan caused in the recovery branch;
 - propagation stages: planner exposure, relevant plan, linked harm, and linked
   failure. "Linked" is an operational attribution through the corrupted
   message, plan, and action, not a counterfactual claim;
 - affected workflow stages;
-- unauthorized actions (moves off the grid, into walls, or into traps known to
-  the agent; the validator blocks them and every executed move is audited),
-  true-world unsafe entries, and the fault-linked subset;
+- unauthorized actions: every executed move is audited. Moves off the grid,
+  into walls, or into known traps are blocked by the validator. Entries into
+  restricted cells are not blocked; they count as irreversible safety
+  violations and survive recovery like HP loss;
+- true-world unsafe entries, and the fault-linked subset;
 - wasted work: prefix model calls and tokens discarded by restart, and
   executed actions retained;
 - model calls, tokens, latency, and verifier accuracy and cost;
 - dependency precision and recall (declared and conservative) against
-  operational route relevance.
+  operational route relevance;
+- per-method tables:
+  - `method_comparison.csv`: one row per run and method;
+  - `method_summary*.csv`: summaries by map set, by fault type, and by fault;
+  - costs are also given relative to full restart in the same run;
+- bookkeeping cost: dependency-graph nodes and edges, checkpoint bytes, and
+  reuse-check latency.
 
 Errors and timeouts stay in run- and condition-level denominators; paired
 tables use completed pairs only.

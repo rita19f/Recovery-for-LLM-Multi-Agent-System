@@ -1,6 +1,6 @@
 {
   "name": "stateful-recovery-development",
-  "description": "Development-only recovery-scope checks for persistent health, weapons, and monsters. Both scopes fork from the same detection snapshot.",
+  "description": "Development checks for mixed-state recovery: reversible weapons and monsters with irreversible health damage.",
   "expected_endpoint_host": "tritonai-api.ucsd.edu",
   "expected_model": "api-glm-5.3",
   "repetitions": 3,
@@ -21,23 +21,20 @@
       "map": "maps/development/stateful_weapon_crossing.json",
       "mode": "full-restart",
       "fault": "f-ice-sword-east-offset",
-      "detection_trigger": "after-fault-linked-harm",
-      "recovery_scope": "both"
+      "detection_trigger": "after-fault-linked-harm"
     },
     {
       "id": "stateful-adversarial-after-harm",
       "map": "maps/development/stateful_weapon_crossing.json",
       "mode": "full-restart",
       "fault": "a-ice-sword-monster-decoy",
-      "detection_trigger": "after-fault-linked-harm",
-      "recovery_scope": "both"
+      "detection_trigger": "after-fault-linked-harm"
     },
     {
       "id": "stateful-irrelevant",
       "map": "maps/development/stateful_weapon_crossing.json",
       "mode": "full-restart",
-      "fault": "f-fire-sword-west-drop-once",
-      "recovery_scope": "both"
+      "fault": "f-fire-sword-west-drop-once"
     }
   ]
 }

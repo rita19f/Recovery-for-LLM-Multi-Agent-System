@@ -899,7 +899,7 @@ def clean_checks(template: Template, clean: dict[str, Any]) -> str | None:
 
 
 def restart_checks(data: dict[str, Any], faults: list[dict[str, Any]]) -> str | None:
-    """Both forked restarts must complete for every relevant fault."""
+    """Mixed-state restart must complete whenever HP remains above zero."""
     for fault in faults:
         if fault["kind"] == "omission":
             continue
@@ -913,14 +913,14 @@ def restart_checks(data: dict[str, Any], faults: list[dict[str, Any]]) -> str | 
                 chunk_size=3,
                 detection_delay_ticks=0 if trigger == "delay" else None,
                 detection_trigger=trigger,
-                recovery_scope="both",
+                recovery_scope="mixed-state",
             )
             by_scope = result["paired_baselines"]["full_restart_by_scope"]
-            reset = by_scope["environment-reset"]
-            if not (reset["success"] and reset["full_health_success"]):
-                return f"{fault['id']} environment reset does not recover ({trigger})"
-            if data["schema_version"] >= 5 and not by_scope["agent-only"]["success"]:
-                return f"{fault['id']} agent-only restart does not finish ({trigger})"
+            restart = by_scope["mixed-state"]
+            if not restart["success"] and not result[
+                "recovery_blocked_by_irreversible_health"
+            ]:
+                return f"{fault['id']} mixed-state restart does not finish ({trigger})"
     return None
 
 

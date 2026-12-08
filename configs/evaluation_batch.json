@@ -1,6 +1,6 @@
 {
-  "name": "recovery-evaluation-v2-tritonai",
-  "description": "Frozen held-out matrix over three basic (terminal-trap) and three extended (persistent HP, single-use weapons) maps. The restart baseline resets the agent workflow while preserving the physical environment at detection.",
+  "name": "recovery-evaluation-v3-mixed-state",
+  "description": "Frozen held-out matrix over three basic terminal-trap and three extended persistent-HP maps. Mixed-state restart rolls back reversible simulator state while preserving detection-time HP loss and safety events.",
   "expected_endpoint_host": "tritonai-api.ucsd.edu",
   "expected_model": "api-glm-5.3",
   "repetitions": 3,
@@ -8,8 +8,7 @@
     "planning_granularity": "chunk",
     "chunk_size": 3,
     "request_timeout": 180,
-    "detection_delay_ticks": 0,
-    "recovery_scope": "agent-only"
+    "detection_delay_ticks": 0
   },
   "runs": [
     {

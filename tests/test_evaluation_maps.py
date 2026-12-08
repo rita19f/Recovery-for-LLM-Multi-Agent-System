@@ -191,7 +191,7 @@ class EvaluationMapTest(unittest.TestCase):
                     }
                     self.assertEqual(faults, relevant, name)
 
-    def test_formal_restart_baseline_preserves_the_physical_environment(self) -> None:
+    def test_formal_restart_uses_mixed_state_rollback(self) -> None:
         manifest = json.loads(EVALUATION_MANIFEST.read_text())
         default_scope = manifest.get("defaults", {}).get("recovery_scope")
         restart_conditions = [
@@ -200,10 +200,10 @@ class EvaluationMapTest(unittest.TestCase):
             if condition["mode"] == "full-restart"
         ]
         self.assertTrue(restart_conditions)
-        self.assertEqual(default_scope, "agent-only")
+        self.assertIsNone(default_scope)
         self.assertTrue(
             all(
-                condition.get("recovery_scope", default_scope) == "agent-only"
+                "recovery_scope" not in condition
                 for condition in restart_conditions
             )
         )

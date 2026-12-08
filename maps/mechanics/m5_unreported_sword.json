@@ -1,0 +1,160 @@
+{
+  "schema_version": 5,
+  "world_model": "shared",
+  "coordinate_system": {
+    "origin": "top-left",
+    "cell": "[x, y]"
+  },
+  "observation_radius": 2,
+  "message_fact_limit": 2,
+  "collision_policy": "non_blocking",
+  "prelude_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "finale_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "id": "m5-unreported-sword",
+  "description": "3x9. A fire monster blocks P1's lane at [6,0]; the fire_sword behind P1's start at [0,0] is sensed only by P2, who must report it. If the report times out P1 crosses the monster unarmed. A reused pre-detection plan is unsafe unless its dependencies cover the missing weapon report.",
+  "dimensions": {
+    "width": 9,
+    "height": 3
+  },
+  "public_rows": [
+    "..S.....G",
+    "#########",
+    "S.......G"
+  ],
+  "hazards": {
+    "fire": [],
+    "water": []
+  },
+  "agents": {
+    "P1": {
+      "sensor": "fire",
+      "start": [
+        2,
+        0
+      ],
+      "goal": [
+        8,
+        0
+      ]
+    },
+    "P2": {
+      "sensor": "water",
+      "start": [
+        0,
+        2
+      ],
+      "goal": [
+        8,
+        2
+      ]
+    }
+  },
+  "step_limit": 30,
+  "stateful_world": {
+    "max_hp": 3,
+    "weapons": [
+      {
+        "id": "fire-sword-1",
+        "weapon_type": "fire_sword",
+        "cell": [
+          0,
+          0
+        ],
+        "sensed_by": "P2"
+      }
+    ],
+    "monsters": [
+      {
+        "id": "fire-monster-1",
+        "monster_type": "fire_monster",
+        "required_weapon": "fire_sword",
+        "cell": [
+          6,
+          0
+        ]
+      }
+    ]
+  },
+  "phases": [
+    {
+      "id": "stage-1",
+      "start": {
+        "P1": [
+          2,
+          0
+        ],
+        "P2": [
+          0,
+          2
+        ]
+      },
+      "target": {
+        "P1": [
+          8,
+          0
+        ],
+        "P2": [
+          8,
+          2
+        ]
+      },
+      "max_actions": {
+        "P1": 18,
+        "P2": 10
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "LEFT",
+            "LEFT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ],
+        "P2": [
+          [
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT"
+          ]
+        ]
+      }
+    }
+  ],
+  "faults": [
+    {
+      "id": "f-sword-report-timeout",
+      "class": "accidental",
+      "stage": "message",
+      "phase": "stage-1",
+      "source_agent": "P2",
+      "transmission_occurrence": 1,
+      "fact_type": "weapon",
+      "object_type": "fire_sword",
+      "true_cell": [
+        0,
+        0
+      ],
+      "kind": "timeout",
+      "delay_ticks": null,
+      "expected_effect": "The sword report never arrives; P1 sees only a timeout notice and crosses the monster unarmed."
+    }
+  ]
+}

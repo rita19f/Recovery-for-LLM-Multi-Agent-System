@@ -87,11 +87,23 @@ def build_command(
         and spec["mode"] != "clean"
     ):
         command.extend(["--detection-delay-ticks", str(detection_delay)])
-    if spec["mode"] == "full-restart":
-        recovery_scope = spec.get(
-            "recovery_scope", defaults.get("recovery_scope", "environment-reset")
+    if spec["mode"] == "selective-recovery":
+        dependency_method = spec.get(
+            "dependency_method",
+            defaults.get("dependency_method", "conservative"),
         )
-        command.extend(["--recovery-scope", str(recovery_scope)])
+        command.extend(["--dependency-method", str(dependency_method)])
+        if spec.get(
+            "paired_recovery_methods",
+            defaults.get("paired_recovery_methods", False),
+        ):
+            command.append("--paired-recovery-methods")
+    # Lossy scripted self-reports only make sense without a model.
+    scripted_declarations = spec.get(
+        "scripted_declarations", defaults.get("scripted_declarations")
+    )
+    if backend == "scripted" and scripted_declarations:
+        command.extend(["--scripted-declarations", str(scripted_declarations)])
     return command
 
 
@@ -316,12 +328,25 @@ def main() -> int:
                     else None
                 ),
                 "recovery_scope": (
-                    spec.get(
-                        "recovery_scope",
-                        defaults.get("recovery_scope", "environment-reset"),
-                    )
+                    "mixed-state"
                     if spec["mode"] == "full-restart"
                     else None
+                ),
+                "dependency_method": (
+                    spec.get(
+                        "dependency_method",
+                        defaults.get("dependency_method", "conservative"),
+                    )
+                    if spec["mode"] == "selective-recovery"
+                    else None
+                ),
+                "paired_recovery_methods": bool(
+                    spec.get(
+                        "paired_recovery_methods",
+                        defaults.get("paired_recovery_methods", False),
+                    )
+                    if spec["mode"] == "selective-recovery"
+                    else False
                 ),
             }
             planned.append(

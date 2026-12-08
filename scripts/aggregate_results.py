@@ -37,6 +37,8 @@ RUN_FIELDS = [
     "verification_policy",
     "fault_id",
     "fault_class",
+    "fault_stage",
+    "fault_kind",
     "fault_selection_rule_type",
     "fault_declared_phase",
     "fault_injection_phase",
@@ -53,10 +55,19 @@ RUN_FIELDS = [
     "final_success",
     "initial_success",
     "initial_full_health_success",
+    "initial_safe_success",
     "clean_episode_success",
     "full_health_success",
+    "episode_safe_success",
+    "outcome_safety_violations",
+    "recovery_blocked_by_irreversible_health",
+    "recovery_block_reason",
     "recovered_success",
-    "recovery_completed_successfully",
+    "goal_recovered",
+    "safe_recovery",
+    "irreversible_hp_lost",
+    "irreversible_trap_entries",
+    "irreversible_unauthorized_actions",
     "recovery_improved_goal_outcome",
     "recovery_improved_safe_outcome",
     "ever_failed",
@@ -78,6 +89,7 @@ RUN_FIELDS = [
     "outcome_path_weapon_pickups",
     "outcome_path_monsters_defeated",
     "outcome_path_damage_taken",
+    "outcome_path_safety_violations",
     "outcome_path_backend_calls",
     "outcome_path_llm_calls",
     "outcome_path_total_tokens",
@@ -353,6 +365,346 @@ FAULT_BOOLEAN_FIELDS = [
 ]
 
 
+# One row per run and recovery method. A paired recovery run contributes no
+# recovery plus every method forked from its shared faulty prefix; clean and
+# verification runs contribute one row each under the same fault schedule.
+PAIRED_METHODS = (
+    "full_restart",
+    "checkpoint_restart",
+    "selective_conservative",
+    "selective_declared",
+    "selective_structured",
+)
+METHOD_ORDER = (
+    "clean",
+    "no_recovery",
+    *PAIRED_METHODS,
+    "oracle_verify",
+    "llm_verify",
+)
+SINGLE_METHOD_BY_MODE = {
+    "clean": "clean",
+    "no-recovery": "no_recovery",
+    "always-verify": "oracle_verify",
+    "llm-verify": "llm_verify",
+}
+NON_RECOVERY_METHODS = {"clean", "no_recovery", "oracle_verify", "llm_verify"}
+
+METHOD_FIELDS = [
+    "batch_name",
+    "run_id",
+    "condition_id",
+    "repetition",
+    "run_status",
+    "backend",
+    "model",
+    "map_set",
+    "map_id",
+    "fault_id",
+    "fault_class",
+    "fault_stage",
+    "fault_kind",
+    "detection_trigger",
+    "detection_trigger_observed",
+    "detection_tick",
+    "method",
+    "paired_prefix",
+    "primary_method",
+    "goal_reached",
+    "goal_recovered",
+    "safe_success",
+    "safe_recovery",
+    "full_health_success",
+    "hp_lost",
+    "trap_entries",
+    "unauthorized_actions",
+    "pre_detection_hp_lost",
+    "pre_detection_trap_entries",
+    "pre_detection_unauthorized_actions",
+    "backend_calls",
+    "llm_calls",
+    "total_tokens",
+    "latency_ms",
+    "calls_vs_full_restart",
+    "tokens_vs_full_restart",
+    "charged_executed_actions",
+    "outcome_executed_actions",
+    "invalidated_artifact_count",
+    "reused_artifact_count",
+    "reuse_attempts",
+    "reuse_validation_failures",
+    "reused_plan_count",
+    "reused_plan_safety_violations",
+    "dependency_graph_nodes",
+    "dependency_graph_edges",
+    "checkpoint_bytes",
+    "reuse_validation_latency_ms",
+]
+
+METHOD_RATE_FIELDS = (
+    "goal_reached",
+    "goal_recovered",
+    "safe_success",
+    "safe_recovery",
+    "full_health_success",
+)
+
+RECOVERY_ONLY_RATE_FIELDS = {"goal_recovered", "safe_recovery"}
+
+METHOD_MEAN_FIELDS = (
+    "hp_lost",
+    "trap_entries",
+    "unauthorized_actions",
+    "backend_calls",
+    "llm_calls",
+    "total_tokens",
+    "latency_ms",
+    "calls_vs_full_restart",
+    "tokens_vs_full_restart",
+    "charged_executed_actions",
+    "invalidated_artifact_count",
+    "reused_artifact_count",
+    "reuse_validation_failures",
+    "reused_plan_safety_violations",
+    "dependency_graph_edges",
+    "checkpoint_bytes",
+    "reuse_validation_latency_ms",
+)
+
+METHOD_GROUPINGS = {
+    "method_summary": ("backend", "model", "map_set", "method"),
+    "method_summary_by_fault_type": (
+        "backend",
+        "model",
+        "fault_stage",
+        "fault_kind",
+        "fault_class",
+        "method",
+    ),
+    "method_summary_by_fault": (
+        "backend",
+        "model",
+        "map_set",
+        "map_id",
+        "fault_id",
+        "method",
+    ),
+}
+
+
+def expected_methods(condition: dict[str, Any], row: dict[str, Any]) -> list[str]:
+    mode = row.get("mode") or condition.get("mode")
+    if mode in SINGLE_METHOD_BY_MODE:
+        return [SINGLE_METHOD_BY_MODE[str(mode)]]
+    if mode == "full-restart":
+        return ["no_recovery", "full_restart"]
+    if mode == "checkpoint-restart":
+        return ["no_recovery", "checkpoint_restart"]
+    if mode == "selective-recovery":
+        if condition.get("paired_recovery_methods"):
+            return ["no_recovery", *PAIRED_METHODS]
+        return [
+            "no_recovery",
+            f"selective_{condition.get('dependency_method') or 'conservative'}",
+        ]
+    return []
+
+
+def method_outcome_row(
+    base: dict[str, Any], method: str, outcome: dict[str, Any], *, paired: bool
+) -> dict[str, Any]:
+    effects = outcome.get("irreversible_effects") or {}
+    before = outcome.get("pre_detection_irreversible_effects") or {}
+    recovery = method not in NON_RECOVERY_METHODS
+    return {
+        **base,
+        "method": method,
+        "paired_prefix": paired,
+        "goal_reached": outcome.get("success"),
+        "goal_recovered": outcome.get("goal_recovered") if recovery else None,
+        "safe_success": outcome.get("safe_success"),
+        "safe_recovery": outcome.get("safe_recovery") if recovery else None,
+        "full_health_success": outcome.get("full_health_success"),
+        "hp_lost": effects.get("hp_lost"),
+        "trap_entries": effects.get("trap_entries"),
+        "unauthorized_actions": effects.get("unauthorized_actions"),
+        "pre_detection_hp_lost": before.get("hp_lost"),
+        "pre_detection_trap_entries": before.get("trap_entries"),
+        "pre_detection_unauthorized_actions": before.get("unauthorized_actions"),
+        "backend_calls": outcome.get("backend_calls"),
+        "llm_calls": outcome.get("llm_calls"),
+        "total_tokens": nested(outcome, "usage", "total_tokens"),
+        "latency_ms": outcome.get("latency_ms"),
+        "charged_executed_actions": outcome.get(
+            "charged_executed_actions", outcome.get("executed_actions")
+        ),
+        "outcome_executed_actions": outcome.get(
+            "outcome_executed_actions", outcome.get("executed_actions")
+        ),
+        **{
+            field: outcome.get(field)
+            for field in (
+                "invalidated_artifact_count",
+                "reused_artifact_count",
+                "reuse_attempts",
+                "reuse_validation_failures",
+                "reused_plan_count",
+                "reused_plan_safety_violations",
+                "dependency_graph_nodes",
+                "dependency_graph_edges",
+                "checkpoint_bytes",
+                "reuse_validation_latency_ms",
+            )
+        },
+    }
+
+
+def run_level_outcome(episode: dict[str, Any], row: dict[str, Any]) -> dict[str, Any]:
+    """Whole-run outcome in the shape of a forked recovery branch."""
+    return {
+        "success": row.get("final_success"),
+        "safe_success": row.get("episode_safe_success"),
+        "full_health_success": row.get("full_health_success"),
+        "irreversible_effects": episode.get("irreversible_effects"),
+        "backend_calls": row.get("backend_calls"),
+        "llm_calls": row.get("llm_calls"),
+        "usage": {"total_tokens": row.get("total_tokens")},
+        "latency_ms": row.get("end_to_end_ms"),
+        "executed_actions": row.get("executed_actions"),
+    }
+
+
+def method_comparison_rows(
+    row: dict[str, Any], outcome: dict[str, Any], episode: dict[str, Any] | None
+) -> list[dict[str, Any]]:
+    """Split one run into per-method rows; a failed run keeps one row per
+    planned method so it stays in every method's denominator."""
+    condition = outcome.get("condition", {})
+    if not isinstance(condition, dict):
+        condition = {}
+    base = {
+        field: row.get(field)
+        for field in (
+            "batch_name",
+            "run_id",
+            "condition_id",
+            "repetition",
+            "run_status",
+            "backend",
+            "model",
+            "map_id",
+            "fault_id",
+            "fault_class",
+            "fault_stage",
+            "fault_kind",
+            "detection_trigger",
+            "detection_trigger_observed",
+            "detection_tick",
+        )
+    }
+    base["map_set"] = Path(str(condition.get("map") or "")).parent.name or None
+    methods = expected_methods(condition, row)
+    paired = len(methods) > 1
+    comparison = (episode or {}).get("paired_recovery_comparison") or {}
+    baselines = (episode or {}).get("paired_baselines") or {}
+    base["primary_method"] = comparison.get("primary_method")
+    if episode is None or row.get("run_status") != "ok":
+        return [{**base, "method": method, "paired_prefix": paired} for method in methods]
+    outcomes: dict[str, dict[str, Any]] = {}
+    if not paired:
+        outcomes[methods[0]] = run_level_outcome(episode, row)
+    elif baselines:
+        outcomes["no_recovery"] = baselines.get("no_recovery") or {}
+        forked = comparison.get("methods") or {}
+        for method in methods[1:]:
+            if method in forked:
+                outcomes[method] = forked[method]
+            elif method == "full_restart":
+                by_scope = baselines.get("full_restart_by_scope") or {}
+                outcomes[method] = next(iter(by_scope.values()), {})
+            else:
+                outcomes[method] = baselines.get("recovery_outcome") or {}
+    else:
+        # No fault was injected, so every method equals the observed run.
+        outcomes = {method: run_level_outcome(episode, row) for method in methods}
+    rows = [
+        method_outcome_row(base, method, outcomes.get(method, {}), paired=paired)
+        for method in methods
+    ]
+    full = next((item for item in rows if item["method"] == "full_restart"), {})
+    for item in rows:
+        for metric, column in (
+            ("backend_calls", "calls_vs_full_restart"),
+            ("total_tokens", "tokens_vs_full_restart"),
+        ):
+            reference = numeric(full.get(metric))
+            value = numeric(item.get(metric))
+            item[column] = (
+                None
+                if not reference or value is None
+                else round(value / reference, 4)
+            )
+    return rows
+
+
+def method_summary_rows(
+    rows: list[dict[str, Any]], group_fields: tuple[str, ...]
+) -> list[dict[str, Any]]:
+    """Rates count failed runs as failures; means use rows reporting the metric."""
+    grouped: dict[tuple[Any, ...], list[dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        grouped[tuple(row.get(field) for field in group_fields)].append(row)
+    order = {method: index for index, method in enumerate(METHOD_ORDER)}
+
+    def sort_key(item: tuple[tuple[Any, ...], list[dict[str, Any]]]) -> tuple[Any, ...]:
+        key = dict(zip(group_fields, item[0]))
+        rest = tuple(repr(key[field]) for field in group_fields if field != "method")
+        return (*rest, order.get(key.get("method"), len(order)))
+
+    output: list[dict[str, Any]] = []
+    for key, group in sorted(grouped.items(), key=sort_key):
+        summary: dict[str, Any] = dict(zip(group_fields, key))
+        summary["n_runs"] = len(group)
+        summary["n_ok"] = sum(item.get("run_status") == "ok" for item in group)
+        for field in METHOD_RATE_FIELDS:
+            # Recovery rates apply only to recovery methods; there, as for
+            # every other rate, a failed run counts as a failure.
+            applicable = [
+                item
+                for item in group
+                if field not in RECOVERY_ONLY_RATE_FIELDS
+                or item.get("method") not in NON_RECOVERY_METHODS
+            ]
+            summary[f"{field}_rate"] = (
+                None
+                if not applicable
+                else round(
+                    sum(item.get(field) is True for item in applicable)
+                    / len(applicable),
+                    4,
+                )
+            )
+        reusing = [item for item in group if numeric(item.get("reused_plan_count"))]
+        summary["unsafe_reuse_run_rate"] = (
+            None
+            if not reusing
+            else round(
+                sum(
+                    (numeric(item.get("reused_plan_safety_violations")) or 0) > 0
+                    for item in reusing
+                )
+                / len(reusing),
+                4,
+            )
+        )
+        for field in METHOD_MEAN_FIELDS:
+            mean, std = mean_std(item.get(field) for item in group)
+            summary[f"{field}_mean"] = mean
+            summary[f"{field}_std"] = std
+        output.append(summary)
+    return output
+
+
 def read_json(path: Path) -> dict[str, Any]:
     value = json.loads(path.read_text())
     if not isinstance(value, dict):
@@ -518,6 +870,8 @@ def outcome_to_row(
         "verification_policy": episode.get("verification_policy"),
         "fault_id": episode.get("fault_id", condition.get("fault_id")),
         "fault_class": episode.get("fault_class", condition.get("fault_class")),
+        "fault_stage": episode.get("fault_stage"),
+        "fault_kind": episode.get("fault_kind"),
         "fault_selection_rule_type": nested(
             episode, "fault_selection_rule", "type"
         ),
@@ -542,12 +896,19 @@ def outcome_to_row(
         "initial_full_health_success": episode.get(
             "initial_full_health_success"
         ),
+        "initial_safe_success": episode.get("initial_safe_success"),
         "clean_episode_success": episode.get("clean_episode_success"),
         "full_health_success": episode.get("full_health_success"),
-        "recovered_success": episode.get("recovered_success"),
-        "recovery_completed_successfully": episode.get(
-            "recovery_completed_successfully"
+        "episode_safe_success": episode.get("episode_safe_success"),
+        "outcome_safety_violations": episode.get("outcome_safety_violations"),
+        "recovery_blocked_by_irreversible_health": episode.get(
+            "recovery_blocked_by_irreversible_health"
         ),
+        "recovery_block_reason": episode.get("recovery_block_reason"),
+        "recovered_success": episode.get("recovered_success"),
+        "goal_recovered": episode.get("goal_recovered"),
+        "safe_recovery": episode.get("safe_recovery"),
+        **irreversible_columns(episode.get("irreversible_effects")),
         "recovery_improved_goal_outcome": episode.get(
             "recovery_improved_goal_outcome"
         ),
@@ -579,6 +940,7 @@ def outcome_to_row(
         "outcome_path_weapon_pickups": outcome_path.get("weapon_pickups"),
         "outcome_path_monsters_defeated": outcome_path.get("monsters_defeated"),
         "outcome_path_damage_taken": outcome_path.get("damage_taken"),
+        "outcome_path_safety_violations": outcome_path.get("safety_violations"),
         "outcome_path_backend_calls": outcome_path.get("backend_calls"),
         "outcome_path_llm_calls": outcome_path.get("llm_calls"),
         "outcome_path_total_tokens": nested(outcome_path, "usage", "total_tokens"),
@@ -667,16 +1029,27 @@ def outcome_to_row(
     return row, episode if status == "ok" else None
 
 
+def irreversible_columns(effects: dict[str, Any] | None) -> dict[str, Any]:
+    effects = effects or {}
+    return {
+        "irreversible_hp_lost": effects.get("hp_lost"),
+        "irreversible_trap_entries": effects.get("trap_entries"),
+        "irreversible_unauthorized_actions": effects.get("unauthorized_actions"),
+    }
+
+
 def restart_columns(row: dict[str, Any], restart: dict[str, Any]) -> dict[str, Any]:
     """Run-level columns for one restart forked from the shared prefix."""
     return {
         "final_success": restart.get("success"),
         "full_health_success": restart.get("full_health_success"),
+        "episode_safe_success": restart.get("safe_success"),
+        "outcome_safety_violations": restart.get("safety_violations"),
         "irreversible_damage": restart.get("damage_taken"),
         "recovered_success": restart.get("recovery_improved_goal_outcome"),
-        "recovery_completed_successfully": restart.get(
-            "recovery_completed_successfully"
-        ),
+        "goal_recovered": restart.get("goal_recovered"),
+        "safe_recovery": restart.get("safe_recovery"),
+        **irreversible_columns(restart.get("irreversible_effects")),
         "recovery_improved_goal_outcome": restart.get(
             "recovery_improved_goal_outcome"
         ),
@@ -702,6 +1075,7 @@ def restart_columns(row: dict[str, Any], restart: dict[str, Any]) -> dict[str, A
         "outcome_path_weapon_pickups": restart.get("weapon_pickups"),
         "outcome_path_monsters_defeated": restart.get("monsters_defeated"),
         "outcome_path_damage_taken": restart.get("damage_taken"),
+        "outcome_path_safety_violations": restart.get("safety_violations"),
         "outcome_path_backend_calls": restart.get("backend_calls"),
         "outcome_path_llm_calls": restart.get("llm_calls"),
         "outcome_path_total_tokens": nested(restart, "usage", "total_tokens"),
@@ -749,8 +1123,17 @@ def scope_rows(
 def collect_rows(
     batch_paths: Iterable[Path],
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    rows, paired_rows, _ = collect_all(batch_paths)
+    return rows, paired_rows
+
+
+def collect_all(
+    batch_paths: Iterable[Path],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Run rows, paired no-recovery/full-restart rows, and per-method rows."""
     rows: list[dict[str, Any]] = []
     paired_rows: list[dict[str, Any]] = []
+    method_rows: list[dict[str, Any]] = []
     for batch_path in batch_paths:
         batch = read_json(batch_path)
         outcomes = batch.get("outcomes", [])
@@ -763,7 +1146,8 @@ def collect_rows(
             scoped_rows, scoped_pairs = scope_rows(row, outcome, episode)
             rows.extend(scoped_rows)
             paired_rows.extend(scoped_pairs)
-    return rows, paired_rows
+            method_rows.extend(method_comparison_rows(row, outcome, episode))
+    return rows, paired_rows, method_rows
 
 
 def numeric(value: Any) -> float | None:
@@ -833,6 +1217,19 @@ def condition_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     / len(group),
                     4,
                 ),
+                "episode_safe_success_rate_all_runs": round(
+                    sum(item.get("episode_safe_success") is True for item in group)
+                    / len(group),
+                    4,
+                ),
+                "recovery_blocked_by_irreversible_health_rate_all_runs": round(
+                    sum(
+                        item.get("recovery_blocked_by_irreversible_health") is True
+                        for item in group
+                    )
+                    / len(group),
+                    4,
+                ),
                 "initial_success_rate_all_runs": round(
                     sum(item.get("initial_success") is True for item in group)
                     / len(group),
@@ -843,11 +1240,13 @@ def condition_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     / len(group),
                     4,
                 ),
-                "recovery_completed_successfully_rate_all_runs": round(
-                    sum(
-                        item.get("recovery_completed_successfully") is True
-                        for item in group
-                    )
+                "goal_recovered_rate_all_runs": round(
+                    sum(item.get("goal_recovered") is True for item in group)
+                    / len(group),
+                    4,
+                ),
+                "safe_recovery_rate_all_runs": round(
+                    sum(item.get("safe_recovery") is True for item in group)
                     / len(group),
                     4,
                 ),
@@ -1145,7 +1544,7 @@ def main() -> int:
     args = parser.parse_args()
 
     batch_paths = discover_batch_summaries(args.inputs)
-    rows, paired = collect_rows(batch_paths)
+    rows, paired, method_rows = collect_all(batch_paths)
     conditions = condition_rows(rows)
     paired_conditions = paired_condition_rows(paired)
     # Recovery comparisons conditioned on the requested detection boundary;
@@ -1165,6 +1564,12 @@ def main() -> int:
         paired_conditions_observed,
     )
     write_csv(output_dir / "failure_summary.csv", failures)
+    write_csv(output_dir / "method_comparison.csv", method_rows, METHOD_FIELDS)
+    for name, group_fields in METHOD_GROUPINGS.items():
+        write_csv(
+            output_dir / f"{name}.csv",
+            method_summary_rows(method_rows, group_fields),
+        )
 
     # A full-restart run that forks several scopes yields one record per scope;
     # execution status is counted once per executed run.
@@ -1213,6 +1618,7 @@ def main() -> int:
         "condition_count": len(conditions),
         "paired_recovery_count": len(paired),
         "paired_condition_count": len(paired_conditions),
+        "method_comparison_rows": len(method_rows),
         "outputs": {
             "run_level": "run_level.csv",
             "condition_summary": "condition_summary.csv",
@@ -1222,6 +1628,8 @@ def main() -> int:
                 "paired_condition_summary_trigger_observed.csv"
             ),
             "failure_summary": "failure_summary.csv",
+            "method_comparison": "method_comparison.csv",
+            **{name: f"{name}.csv" for name in METHOD_GROUPINGS},
         },
     }
     (output_dir / "evaluation_summary.json").write_text(

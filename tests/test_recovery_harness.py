@@ -34,6 +34,7 @@ from recovery_harness import (  # noqa: E402
     redact_secrets,
     decision_error,
     decision_issue,
+    descendant_invalidation,
     run_experiment,
     run_scheduler_preflight,
     validate_map,
@@ -279,8 +280,8 @@ class RecoveryHarnessTest(unittest.TestCase):
                 "pre_damage": 1,
                 "full_health": False,
                 "health": {"P1": 2, "P2": 3},
-                "available_weapons": ["ice-sword-east"],
-                "alive_monsters": ["ice-monster-east"],
+                "available_weapons": ["fire-sword-west", "ice-sword-east"],
+                "alive_monsters": ["fire-monster-west", "ice-monster-east"],
             },
         }
         for delay, expected in expectations.items():
@@ -293,20 +294,19 @@ class RecoveryHarnessTest(unittest.TestCase):
                     planning_granularity="chunk",
                     chunk_size=3,
                     detection_delay_ticks=delay,
-                    recovery_scope="agent-only",
                 )
                 restart = result["paired_baselines"]["full_restart_by_scope"][
-                    "agent-only"
+                    "mixed-state"
                 ]
                 resumed = result["attempts"][1]
                 self.assertTrue(restart["success"])
                 self.assertEqual(
-                    result["recovery_scope"], "agent-only"
+                    result["recovery_scope"], "mixed-state"
                 )
                 self.assertTrue(resumed["resumed_from_physical_snapshot"])
                 self.assertEqual(
-                    resumed["initial_physical_state"],
-                    result["detection"]["physical_state_snapshot"],
+                    resumed["initial_physical_state"]["health"],
+                    expected["health"],
                 )
                 self.assertEqual(
                     restart["pre_detection_damage"], expected["pre_damage"]
@@ -334,7 +334,7 @@ class RecoveryHarnessTest(unittest.TestCase):
                     expected["alive_monsters"],
                 )
 
-    def test_recovery_scope_is_a_matched_experimental_factor(self) -> None:
+    def test_full_restart_rolls_back_world_but_preserves_health(self) -> None:
         data = json.loads(STATEFUL_MAP_PATH.read_text())
         result = run_experiment(
             data,
@@ -344,105 +344,33 @@ class RecoveryHarnessTest(unittest.TestCase):
             planning_granularity="chunk",
             chunk_size=3,
             detection_delay_ticks=9,
-            recovery_scope="both",
         )
 
-        # Both restarts fork from the single shared faulty prefix.
-        self.assertEqual(result["recovery_scopes"], ["environment-reset", "agent-only"])
+        self.assertEqual(result["recovery_scopes"], ["mixed-state"])
+        self.assertTrue(result["scope_outcome_available"])
+        restart = result["paired_baselines"]["full_restart_by_scope"][
+            "mixed-state"
+        ]
+        resumed = result["attempts"][1]
+        self.assertTrue(restart["success"])
+        self.assertFalse(restart["full_health_success"])
+        self.assertFalse(restart["safe_success"])
+        self.assertEqual(restart["damage_taken"], 1)
+        self.assertEqual(restart["final_health"], {"P1": 2, "P2": 3})
+        self.assertTrue(restart["irreversible_effects_preserved"])
         self.assertEqual(
-            [attempt["attempt"] for attempt in result["attempts"]],
-            [
-                "attempt-1",
-                "attempt-2-environment-reset",
-                "attempt-2-agent-only",
-            ],
+            resumed["initial_physical_state"]["available_weapon_ids"],
+            ["fire-sword-west", "ice-sword-east"],
         )
         self.assertEqual(
-            [attempt["recovery_scope"] for attempt in result["attempts"]],
-            [None, "environment-reset", "agent-only"],
+            resumed["initial_physical_state"]["alive_monster_ids"],
+            ["fire-monster-west", "ice-monster-east"],
         )
-        # A multi-scope run has no single selected outcome.
-        self.assertFalse(result["scope_outcome_available"])
-        self.assertIsNone(result["final_success"])
-        self.assertIsNone(result["full_health_success"])
-        self.assertIsNone(result["outcome_path"])
-
-        by_scope = result["paired_baselines"]["full_restart_by_scope"]
-        environment_reset = by_scope["environment-reset"]
-        agent_only = by_scope["agent-only"]
-        self.assertTrue(environment_reset["success"])
-        self.assertTrue(agent_only["success"])
-        self.assertTrue(environment_reset["full_health_success"])
-        self.assertFalse(agent_only["full_health_success"])
-        self.assertEqual(environment_reset["damage_taken"], 0)
-        self.assertEqual(agent_only["damage_taken"], 1)
-        self.assertEqual(environment_reset["final_health"], {"P1": 3, "P2": 3})
-        self.assertEqual(agent_only["final_health"], {"P1": 2, "P2": 3})
-        self.assertTrue(environment_reset["recovery_improved_safe_outcome"])
-        self.assertFalse(agent_only["recovery_improved_safe_outcome"])
-        restarts = {attempt["recovery_scope"]: attempt for attempt in result["attempts"][1:]}
-        self.assertFalse(
-            restarts["environment-reset"]["resumed_from_physical_snapshot"]
-        )
-        self.assertTrue(restarts["agent-only"]["resumed_from_physical_snapshot"])
         self.assertEqual(
-            restarts["agent-only"]["initial_physical_state"],
-            result["detection"]["physical_state_snapshot"],
+            restart["wasted_executed_actions"],
+            result["detection"]["executed_action_count"],
         )
-
-        # Prefix actions are redone after an environment reset but their
-        # physical effects are kept by an agent-only restart.
-        prefix_actions = result["detection"]["executed_action_count"]
-        self.assertGreater(prefix_actions, 0)
-        for scope, wasted_prefix in (
-            ("environment-reset", True),
-            ("agent-only", False),
-        ):
-            restart = by_scope[scope]
-            self.assertEqual(
-                restart["wasted_executed_actions"],
-                prefix_actions if wasted_prefix else 0,
-            )
-            self.assertEqual(
-                restart["retained_executed_actions"],
-                0 if wasted_prefix else prefix_actions,
-            )
-            self.assertEqual(
-                restart["executed_actions"],
-                prefix_actions + restarts[scope]["executed_actions"],
-            )
-            self.assertEqual(
-                restart["wasted_backend_calls"],
-                result["detection"]["backend_call_count"],
-            )
-        # Each scope is charged the shared prefix plus only its own restart.
-        self.assertEqual(
-            environment_reset["backend_calls"] + agent_only["backend_calls"],
-            2 * result["detection"]["backend_call_count"]
-            + (
-                result["backend_calls"]
-                - result["paired_baselines"]["no_recovery"]["backend_calls"]
-            ),
-        )
-
-        single = run_experiment(
-            data,
-            ScriptedBackend(),
-            mode="full-restart",
-            fault_id="f-ice-sword-east-offset",
-            planning_granularity="chunk",
-            chunk_size=3,
-            detection_delay_ticks=9,
-            recovery_scope="agent-only",
-        )
-        self.assertTrue(single["scope_outcome_available"])
-        self.assertEqual(
-            single["full_health_success"],
-            single["paired_baselines"]["full_restart_by_scope"]["agent-only"][
-                "full_health_success"
-            ],
-        )
-        self.assertEqual(single["irreversible_damage"], 1)
+        self.assertEqual(restart["retained_executed_actions"], 0)
 
     def test_unobserved_event_trigger_falls_back_to_outcome(self) -> None:
         data = json.loads(STATEFUL_MAP_PATH.read_text())
@@ -454,7 +382,6 @@ class RecoveryHarnessTest(unittest.TestCase):
             planning_granularity="chunk",
             chunk_size=3,
             detection_trigger="after-fault-linked-harm",
-            recovery_scope="agent-only",
         )
 
         self.assertFalse(result["fault_metrics"]["fault_linked_harm"])
@@ -477,7 +404,6 @@ class RecoveryHarnessTest(unittest.TestCase):
             planning_granularity="chunk",
             chunk_size=3,
             detection_trigger="after-fault-linked-harm",
-            recovery_scope="agent-only",
         )
 
         self.assertEqual(result["detection_trigger"], "after-fault-linked-harm")
@@ -488,7 +414,7 @@ class RecoveryHarnessTest(unittest.TestCase):
             result["detection"]["physical_state_snapshot"]["health"],
             {"P1": 2, "P2": 3},
         )
-        self.assertTrue(result["recovery_completed_successfully"])
+        self.assertTrue(result["goal_recovered"])
         self.assertFalse(result["recovery_improved_goal_outcome"])
         self.assertFalse(result["recovery_improved_safe_outcome"])
         self.assertFalse(result["recovered_success"])
@@ -499,7 +425,7 @@ class RecoveryHarnessTest(unittest.TestCase):
             result["outcome_path"]["executed_actions"],
         )
 
-    def test_environment_reset_improves_safe_outcome_after_harm(self) -> None:
+    def test_mixed_state_restart_cannot_erase_prior_harm(self) -> None:
         data = json.loads(STATEFUL_MAP_PATH.read_text())
         result = run_experiment(
             data,
@@ -509,16 +435,235 @@ class RecoveryHarnessTest(unittest.TestCase):
             planning_granularity="chunk",
             chunk_size=3,
             detection_trigger="after-fault-linked-harm",
-            recovery_scope="environment-reset",
         )
 
         self.assertFalse(result["initial_full_health_success"])
         self.assertTrue(result["final_success"])
-        self.assertTrue(result["full_health_success"])
-        self.assertTrue(result["recovery_completed_successfully"])
+        self.assertFalse(result["full_health_success"])
+        self.assertFalse(result["episode_safe_success"])
+        self.assertEqual(result["irreversible_damage"], 1)
+        self.assertEqual(result["final_health"], {"P1": 2, "P2": 3})
+        self.assertTrue(result["goal_recovered"])
         self.assertFalse(result["recovery_improved_goal_outcome"])
-        self.assertTrue(result["recovery_improved_safe_outcome"])
+        self.assertFalse(result["recovery_improved_safe_outcome"])
         self.assertIsNone(result["clean_episode_success"])
+
+    def test_zero_hp_is_a_permanent_recovery_blocker(self) -> None:
+        data = json.loads(STATEFUL_MAP_PATH.read_text())
+        data["stateful_world"]["max_hp"] = 1
+        for mode in ("full-restart", "checkpoint-restart", "selective-recovery"):
+            with self.subTest(mode=mode):
+                result = run_experiment(
+                    data,
+                    ScriptedBackend(),
+                    mode=mode,
+                    fault_id="a-ice-sword-monster-decoy",
+                    planning_granularity="chunk",
+                    chunk_size=3,
+                    detection_trigger="after-fault-linked-harm",
+                )
+                self.assertFalse(result["initial_success"])
+                self.assertFalse(result["final_success"])
+                self.assertTrue(result["recovery_blocked_by_irreversible_health"])
+                self.assertEqual(
+                    result["recovery_block_reason"],
+                    "irreversible_health_depletion",
+                )
+                self.assertEqual(result["final_health"]["P1"], 0)
+                self.assertEqual(
+                    result["attempts"][1]["failure"]["phase"],
+                    "recovery_start",
+                )
+
+    def test_terminal_trap_does_not_mutate_health(self) -> None:
+        result = run_experiment(
+            self.data,
+            ScriptedBackend(),
+            mode="no-recovery",
+            fault_id=RELEVANT_FAULT,
+        )
+        attempt = result["attempts"][0]
+        trap = next(
+            event
+            for event in attempt["events"]
+            if event["event_type"] == "trap_triggered"
+        )
+        self.assertTrue(trap["attempt_terminated"])
+        self.assertEqual(trap["damage"], 0)
+        self.assertEqual(trap["hp_after"], 3)
+        self.assertEqual(attempt["final_health"], {"P1": 3, "P2": 3})
+
+    def test_checkpoint_restart_restores_complete_pre_fault_workflow(self) -> None:
+        result = run_experiment(
+            self.data,
+            ScriptedBackend(),
+            mode="checkpoint-restart",
+            fault_id=RELEVANT_FAULT,
+            planning_granularity="chunk",
+            chunk_size=3,
+            detection_delay_ticks=0,
+        )
+
+        checkpoint = result["attempts"][0]["recovery_checkpoint"]
+        resumed = result["attempts"][1]
+        outcome = result["paired_baselines"]["checkpoint_restart"]
+        self.assertEqual(result["recovery_scope"], "checkpoint")
+        self.assertTrue(resumed["resumed_from_episode_checkpoint"])
+        for key in (
+            "positions",
+            "step_state",
+            "phase_index",
+            "phase_steps",
+            "health",
+            "inventory",
+            "world_version",
+            "agent_state_versions",
+        ):
+            self.assertEqual(
+                resumed["initial_physical_state"][key],
+                checkpoint["physical_state"][key],
+            )
+        self.assertTrue(outcome["success"])
+        self.assertTrue(outcome["full_health_success"])
+        self.assertEqual(outcome["checkpoint_id"], checkpoint["checkpoint_id"])
+        self.assertGreater(outcome["invalidated_artifact_count"], 0)
+
+    def test_checkpoint_restart_preserves_fault_linked_health_damage(self) -> None:
+        data = json.loads(STATEFUL_MAP_PATH.read_text())
+        result = run_experiment(
+            data,
+            ScriptedBackend(),
+            mode="checkpoint-restart",
+            fault_id="a-ice-sword-monster-decoy",
+            planning_granularity="chunk",
+            chunk_size=3,
+            detection_trigger="after-fault-linked-harm",
+        )
+
+        self.assertEqual(result["detection"]["damage_taken"], 1)
+        self.assertTrue(result["final_success"])
+        self.assertFalse(result["full_health_success"])
+        self.assertFalse(result["episode_safe_success"])
+        self.assertEqual(result["irreversible_damage"], 1)
+        self.assertEqual(result["final_health"], {"P1": 2, "P2": 3})
+
+    def test_selective_recovery_invalidates_descendants_and_reuses_safe_work(
+        self,
+    ) -> None:
+        # Reuse needs work done between the fault and its detection; immediate
+        # detection leaves nothing to reuse.
+        checkpoint = run_experiment(
+            self.data,
+            ScriptedBackend(),
+            mode="checkpoint-restart",
+            fault_id=RELEVANT_FAULT,
+            planning_granularity="chunk",
+            chunk_size=3,
+            detection_trigger="after-fault-linked-harm",
+        )
+        selective = run_experiment(
+            self.data,
+            ScriptedBackend(),
+            mode="selective-recovery",
+            fault_id=RELEVANT_FAULT,
+            planning_granularity="chunk",
+            chunk_size=3,
+            detection_trigger="after-fault-linked-harm",
+            dependency_method="conservative",
+        )
+
+        checkpoint_outcome = checkpoint["paired_baselines"]["checkpoint_restart"]
+        selective_outcome = selective["paired_baselines"]["selective_recovery"]
+        self.assertTrue(selective_outcome["success"])
+        self.assertEqual(selective_outcome["dependency_method"], "conservative")
+        self.assertLess(
+            selective_outcome["invalidated_artifact_count"],
+            checkpoint_outcome["invalidated_artifact_count"],
+        )
+        self.assertGreater(selective_outcome["reused_artifact_count"], 0)
+        self.assertLess(
+            selective_outcome["backend_calls"], checkpoint_outcome["backend_calls"]
+        )
+
+    def test_dependency_methods_choose_distinct_plan_edges(self) -> None:
+        artifacts = [
+            {
+                "artifact_id": "fault",
+                "artifact_type": "message",
+                "source_ids": [],
+            },
+            {
+                "artifact_id": "plan",
+                "artifact_type": "plan",
+                "source_ids": [],
+                "input_artifact_ids": ["fault"],
+                "declared_dependency_ids": [],
+                "compiler_dependency_ids": ["fault"],
+            },
+            {
+                "artifact_id": "action",
+                "artifact_type": "action",
+                "source_ids": ["plan"],
+            },
+        ]
+        self.assertEqual(
+            descendant_invalidation(artifacts, "fault", "conservative"),
+            ["fault", "plan", "action"],
+        )
+        self.assertEqual(
+            descendant_invalidation(artifacts, "fault", "declared"), ["fault"]
+        )
+        self.assertEqual(
+            descendant_invalidation(artifacts, "fault", "structured"),
+            ["fault", "plan", "action"],
+        )
+
+    def test_paired_recovery_methods_share_one_faulty_prefix(self) -> None:
+        result = run_experiment(
+            self.data,
+            ScriptedBackend(),
+            mode="selective-recovery",
+            fault_id=RELEVANT_FAULT,
+            planning_granularity="chunk",
+            chunk_size=3,
+            detection_delay_ticks=0,
+            dependency_method="conservative",
+            paired_recovery_methods=True,
+        )
+
+        comparison = result["paired_recovery_comparison"]
+        self.assertEqual(comparison["shared_faulty_trajectory"], "attempt-1")
+        self.assertEqual(
+            list(comparison["methods"]),
+            [
+                "full_restart",
+                "checkpoint_restart",
+                "selective_conservative",
+                "selective_declared",
+                "selective_structured",
+            ],
+        )
+        self.assertEqual(comparison["primary_method"], "selective_conservative")
+        self.assertIs(
+            comparison["methods"]["selective_conservative"],
+            result["paired_baselines"]["selective_recovery"],
+        )
+        self.assertTrue(
+            all(method["success"] for method in comparison["methods"].values())
+        )
+        # One faulty attempt; every branch is a separate recovery attempt.
+        self.assertEqual(
+            [attempt["attempt"] for attempt in result["attempts"]][0], "attempt-1"
+        )
+        self.assertEqual(len(result["attempts"]), 1 + len(comparison["methods"]))
+        self.assertLess(
+            comparison["methods"]["selective_conservative"][
+                "invalidated_artifact_count"
+            ],
+            comparison["methods"]["checkpoint_restart"][
+                "invalidated_artifact_count"
+            ],
+        )
 
     def test_stateful_planner_prompt_hides_true_cell_and_states_hp_objective(
         self,
@@ -859,9 +1004,7 @@ class RecoveryHarnessTest(unittest.TestCase):
         self.assertIsNotNone(result["latency_ms"]["recovery"])
         self.assertGreaterEqual(result["latency_ms"]["recovery"], 0)
 
-    def test_basic_map_agent_only_restart_cannot_revive_terminal_failure(
-        self,
-    ) -> None:
+    def test_basic_map_restart_recovers_terminal_trap_without_healing(self) -> None:
         result = run_experiment(
             self.data,
             ScriptedBackend(),
@@ -869,16 +1012,14 @@ class RecoveryHarnessTest(unittest.TestCase):
             fault_id=RELEVANT_FAULT,
             planning_granularity="chunk",
             chunk_size=3,
-            recovery_scope="agent-only",
         )
         self.assertFalse(result["initial_success"])
-        self.assertFalse(result["final_success"])
-        self.assertFalse(result["full_health_success"])
-        self.assertEqual(result["final_health"], {"P1": 0, "P2": 3})
-        self.assertEqual(result["irreversible_damage"], 3)
-        self.assertEqual(
-            result["attempts"][1]["failure"]["phase"], "recovery_start"
-        )
+        self.assertTrue(result["final_success"])
+        self.assertTrue(result["full_health_success"])
+        self.assertFalse(result["episode_safe_success"])
+        self.assertEqual(result["final_health"], {"P1": 3, "P2": 3})
+        self.assertEqual(result["irreversible_damage"], 0)
+        self.assertEqual(result["outcome_safety_violations"], 1)
 
     def test_full_restart_uses_same_faulty_attempt_for_paired_baseline(self) -> None:
         result = run_experiment(
@@ -889,7 +1030,7 @@ class RecoveryHarnessTest(unittest.TestCase):
             detection_delay_ticks=0,
         )
         paired = result["paired_baselines"]
-        restart = paired["full_restart_by_scope"]["environment-reset"]
+        restart = paired["full_restart_by_scope"]["mixed-state"]
         self.assertEqual(paired["shared_faulty_trajectory"], "attempt-1")
         self.assertEqual(
             paired["no_recovery"]["success"], result["attempts"][0]["success"]
@@ -2591,6 +2732,57 @@ class RecoveryHarnessTest(unittest.TestCase):
 
         payload = json.loads(mocked.call_args.args[0].data)
         self.assertEqual(payload["reasoning_effort"], "medium")
+
+    def test_triton_other_models_receive_configured_reasoning_effort(self) -> None:
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps(
+                    {
+                        "choices": [
+                            {
+                                "message": {
+                                    "content": json.dumps(
+                                        {
+                                            "actions": ["RIGHT"],
+                                            "waypoint": [4, 5],
+                                            "declared_dependency_ids": [],
+                                            "reason": "advance",
+                                        }
+                                    )
+                                },
+                                "finish_reason": "stop",
+                            }
+                        ],
+                        "usage": {},
+                    }
+                ).encode()
+
+        for effort, budget in (("low", 4096), ("none", 1200)):
+            backend = LLMBackend(
+                url="https://tritonai-api.ucsd.edu/v1/chat/completions",
+                key="test-key",
+                model="api-deepseek-4.1-flash",
+                reasoning_effort=effort,
+            )
+            with patch(
+                "recovery_harness.urllib.request.urlopen", return_value=FakeResponse()
+            ) as mocked:
+                backend._chat(
+                    kind="chunk_plan",
+                    agent="P1",
+                    phase="test",
+                    messages=[{"role": "system", "content": "return JSON"}],
+                )
+            payload = json.loads(mocked.call_args.args[0].data)
+            self.assertEqual(payload["reasoning_effort"], effort)
+            self.assertEqual(payload["response_format"], {"type": "json_object"})
+            self.assertEqual(payload["max_completion_tokens"], budget)
 
     def test_llm_backend_retries_reasoning_only_response(self) -> None:
         class FakeResponse:

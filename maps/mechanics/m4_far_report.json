@@ -1,0 +1,145 @@
+{
+  "schema_version": 5,
+  "world_model": "shared",
+  "coordinate_system": {
+    "origin": "top-left",
+    "cell": "[x, y]"
+  },
+  "observation_radius": 2,
+  "message_fact_limit": 2,
+  "collision_policy": "non_blocking",
+  "prelude_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "finale_actions": {
+    "P1": [],
+    "P2": []
+  },
+  "id": "m4-far-report",
+  "description": "3x13. P2 starts beside a water trap at [10,0] on P1's lane and reports it at once; P1 needs the report only at the end of its lane. A shifted report puts the trap at [10,1]. P1's early chunk plans do not touch either cell, so structured dependencies keep them while conservative ones discard them.",
+  "dimensions": {
+    "width": 13,
+    "height": 3
+  },
+  "public_rows": [
+    "S...........G",
+    "#########...#",
+    "..........S.G"
+  ],
+  "hazards": {
+    "fire": [],
+    "water": [
+      [
+        10,
+        0
+      ]
+    ]
+  },
+  "agents": {
+    "P1": {
+      "sensor": "fire",
+      "start": [
+        0,
+        0
+      ],
+      "goal": [
+        12,
+        0
+      ]
+    },
+    "P2": {
+      "sensor": "water",
+      "start": [
+        10,
+        2
+      ],
+      "goal": [
+        12,
+        2
+      ]
+    }
+  },
+  "step_limit": 30,
+  "phases": [
+    {
+      "id": "stage-1",
+      "start": {
+        "P1": [
+          0,
+          0
+        ],
+        "P2": [
+          10,
+          2
+        ]
+      },
+      "target": {
+        "P1": [
+          12,
+          0
+        ],
+        "P2": [
+          12,
+          2
+        ]
+      },
+      "max_actions": {
+        "P1": 16,
+        "P2": 4
+      },
+      "reference_routes": {
+        "P1": [
+          [
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "RIGHT",
+            "DOWN",
+            "RIGHT",
+            "RIGHT",
+            "UP",
+            "RIGHT"
+          ]
+        ],
+        "P2": [
+          [
+            "RIGHT",
+            "RIGHT"
+          ]
+        ]
+      }
+    }
+  ],
+  "faults": [
+    {
+      "id": "f-far-trap-shift",
+      "class": "accidental",
+      "stage": "message",
+      "phase": "stage-1",
+      "source_agent": "P2",
+      "transmission_occurrence": 1,
+      "fact_type": "hazard",
+      "hazard": "water",
+      "object_type": "water",
+      "true_cell": [
+        10,
+        0
+      ],
+      "kind": "coordinate_shift",
+      "selection_rule": {
+        "type": "fixed_offset",
+        "delta": [
+          0,
+          1
+        ]
+      },
+      "expected_effect": "P1 avoids [10,1] instead of [10,0] and walks into the trap at the end of its lane."
+    }
+  ]
+}

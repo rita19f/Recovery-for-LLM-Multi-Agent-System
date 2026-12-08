@@ -252,7 +252,7 @@
     for (let i = 0; i <= index && i < state.events.length; i += 1) {
       const event = state.events[i];
       if (event.event_type === "attempt_started") {
-        // An agent-only restart resumes from the detection-time positions.
+        // Recovery attempts declare their own restored initial positions.
         const origin = event.initial_positions || starts;
         replay.positions = { P1: origin.P1, P2: origin.P2 };
         replay.trails = { P1: [origin.P1], P2: [origin.P2] };
