@@ -158,7 +158,11 @@ class SuiteManifestTest(unittest.TestCase):
         # cell is observed when the plan is made.
         self.assertEqual(defaults["chunk_size"], 3)
         self.assertEqual(defaults["observation_radius"], 3)
-        self.assertEqual(self.manifest["expected_model"], "api-deepseek-4.1-flash")
+        self.assertEqual(
+            self.manifest["expected_models"],
+            ["api-glm-5.3-flash", "api-deepseek-4.1-flash"],
+        )
+        self.assertEqual(self.manifest["expected_reasoning_effort"], "low")
 
 
 class MethodAggregationTest(unittest.TestCase):

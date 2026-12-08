@@ -451,11 +451,18 @@ def main() -> int:
 
     llm = resolve_llm_settings(os.environ) if args.backend == "llm" else None
     if llm is not None:
-        expected_model = manifest.get("expected_model")
-        if expected_model and llm["model"] != expected_model:
+        allowed = manifest.get("expected_models") or (
+            [manifest["expected_model"]] if manifest.get("expected_model") else []
+        )
+        if allowed and llm["model"] not in allowed:
             raise ValueError(
-                f"manifest requires LLM_MODEL={expected_model!r}, got "
-                f"{llm['model']!r}"
+                f"manifest requires LLM_MODEL in {allowed!r}, got {llm['model']!r}"
+            )
+        expected_effort = manifest.get("expected_reasoning_effort")
+        if expected_effort and llm["reasoning_effort"] != expected_effort:
+            raise ValueError(
+                f"manifest requires LLM_REASONING_EFFORT={expected_effort!r}, got "
+                f"{llm['reasoning_effort']!r}"
             )
         expected_host = manifest.get("expected_endpoint_host")
         actual_host = urllib.parse.urlparse(llm["url"]).hostname

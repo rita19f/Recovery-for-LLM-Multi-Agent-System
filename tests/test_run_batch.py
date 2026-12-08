@@ -220,3 +220,39 @@ class ResumeRetryTest(unittest.TestCase):
             self.assertTrue(Path(retried["output_dir"]).is_dir())
             self.assertTrue((output / "interrupted-r01.interrupted-1").is_dir())
             self.assertTrue((output / "transport-r01" / "episode-summary.json").is_file())
+
+
+class ModelPinTest(unittest.TestCase):
+    def test_suite_rejects_other_models_and_efforts_before_any_call(self) -> None:
+        import os
+
+        base = {
+            "PATH": os.environ.get("PATH", ""),
+            "LLM_PROVIDER": "tritonai",
+            "TRITONAI_API_KEY": "unused-test-key",
+        }
+        for model, effort, message in (
+            ("api-muse-glimmer-30b", "low", "LLM_MODEL in"),
+            ("api-glm-5.3-flash", "high", "LLM_REASONING_EFFORT='low'"),
+        ):
+            with tempfile.TemporaryDirectory() as directory:
+                completed = subprocess.run(
+                    [
+                        sys.executable,
+                        str(RUN_BATCH),
+                        "configs/suite_batch.json",
+                        "--backend",
+                        "llm",
+                        "--output-root",
+                        str(Path(directory) / "batch"),
+                        "--execute",
+                    ],
+                    cwd=PROJECT_ROOT,
+                    env={**base, "LLM_MODEL": model, "LLM_REASONING_EFFORT": effort},
+                    text=True,
+                    capture_output=True,
+                    check=False,
+                )
+                self.assertNotEqual(completed.returncode, 0)
+                self.assertIn(message, completed.stderr)
+                self.assertFalse((Path(directory) / "batch").exists())

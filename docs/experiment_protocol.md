@@ -77,7 +77,9 @@ Optional map fields:
 
 `configs/suite_batch.json` is written by `scripts/build_suite_batch.py` from
 the map files. It has 101 conditions per repetition and three repetitions (303
-runs), using `api-deepseek-4.1-flash` with reasoning effort `low`.
+runs). The first run uses `api-glm-5.3-flash` with reasoning effort `low`; the
+manifest also accepts `api-deepseek-4.1-flash` for a second run of the same
+matrix.
 
 Runs plan chunks of at most three actions with observation radius 3. Every cell
 of a chunk is then in view when the chunk is planned, so only a partner report

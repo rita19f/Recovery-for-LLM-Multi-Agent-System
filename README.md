@@ -81,8 +81,9 @@ set -a; source .env; set +a
 `LLM_PROVIDER` is `tritonai`, `together`, or `openai`, and each reads only its
 own key (`TRITONAI_API_KEY`, `TOGETHER_API_KEY`, `OPENAI_API_KEY`). Set
 `LLM_MODEL` and `LLM_REASONING_EFFORT`. Other OpenAI-compatible endpoints use
-`LLM_CHAT_COMPLETIONS_URL` and `LLM_API_KEY`. The formal suite requires
-`api-deepseek-4.1-flash` on TritonAI with effort `low`.
+`LLM_CHAT_COMPLETIONS_URL` and `LLM_API_KEY`. The formal suite runs on
+TritonAI with effort `low`, first with `api-glm-5.3-flash` (the manifest also
+accepts `api-deepseek-4.1-flash`).
 
 ## Usage
 

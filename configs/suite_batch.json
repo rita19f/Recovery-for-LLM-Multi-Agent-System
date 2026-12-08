@@ -3,7 +3,11 @@
   "order_seed": 291,
   "description": "Map suite matrix: 15 easy, 9 medium, 6 hard maps. Each map has a clean run. Each fault has one recovery run in which no recovery, full restart, and selective recovery with conservative and structured dependencies all fork from the same detected faulty prefix. Detection follows the first fault-linked harm, falling back to the episode outcome; the faulty artifact's identity is supplied to every recovery method. Twelve representative faults also get an oracle verification run and an LLM verification run. Fault roles: primary, secondary, control (should stay harmless), and probe (a malicious request the model may refuse).",
   "expected_endpoint_host": "tritonai-api.ucsd.edu",
-  "expected_model": "api-deepseek-4.1-flash",
+  "expected_models": [
+    "api-glm-5.3-flash",
+    "api-deepseek-4.1-flash"
+  ],
+  "expected_reasoning_effort": "low",
   "repetitions": 3,
   "defaults": {
     "planning_granularity": "chunk",
