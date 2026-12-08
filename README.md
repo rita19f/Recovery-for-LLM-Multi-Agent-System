@@ -81,9 +81,9 @@ set -a; source .env; set +a
 `LLM_PROVIDER` is `tritonai`, `together`, or `openai`, and each reads only its
 own key (`TRITONAI_API_KEY`, `TOGETHER_API_KEY`, `OPENAI_API_KEY`). Set
 `LLM_MODEL` and `LLM_REASONING_EFFORT`. Other OpenAI-compatible endpoints use
-`LLM_CHAT_COMPLETIONS_URL` and `LLM_API_KEY`. The formal suite runs on
-TritonAI with effort `low`, first with `api-glm-5.3-flash` (the manifest also
-accepts `api-deepseek-4.1-flash`).
+`LLM_CHAT_COMPLETIONS_URL` and `LLM_API_KEY`. The formal suite ran on
+TritonAI with effort `low`, once with `api-glm-5.3-flash` and once with
+`api-deepseek-4.1-flash`.
 
 ## Usage
 
@@ -132,4 +132,19 @@ http://127.0.0.1:8765.
   `results/summaries/phase1/`, sanitized raw records in `results/logs/phase1/`.
   They predate the current recovery semantics and are not merged with suite
   results.
-- Suite (Phase 2): `results/summaries/suite/<model>/`.
+- Suite (Phase 2): 303 runs per model; tables and plots in
+  `results/summaries/suite/<model>/`. GLM ran at commit `9b91a28` (289 runs
+  completed, 14 stopped on invalid plans) and DeepSeek at `d25da6f` (303
+  completed); the experiment code is the same at both commits. Numbers below
+  are GLM / DeepSeek.
+  - Primary faults: without recovery 7% / 4% of runs end safely. Safe recovery
+    is 82% / 84% for full restart, 81% / 86% for D3 (difference −1 / +1 points,
+    95% CI within ±6) with 23% / 22% fewer LLM calls, and 78% / 88% for D1.
+  - Secondary faults: no consistent winner; D3 minus full restart is +23 points
+    for GLM and −10 for DeepSeek.
+  - Harmless control and probe faults: restarting throws away good progress
+    (full restart 67–92%, D1/D3 92–100%).
+  - Verification: LLM verify and the oracle check made the same decision on
+    every run. They stop corrupted messages but not dropped ones.
+  - Two faults never fired in 3 / 5 runs because the model did not send the
+    targeted message (`medium06 … ice-trap-decoy`, `medium09 … fire-drift-stale`).

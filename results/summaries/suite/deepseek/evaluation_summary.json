@@ -1,0 +1,35 @@
+{
+  "batch_summaries": [
+    "suite-deepseek-v1/batch-summary.json"
+  ],
+  "planned_runs": 303,
+  "planned_run_records": 303,
+  "status_counts": {
+    "ok": 303
+  },
+  "execution_success_rate": 1.0,
+  "task_success_rate_all_runs": 0.8317,
+  "initial_success_rate_all_runs": 0.6106,
+  "clean_episode_success_rate_all_runs": 0.8778,
+  "condition_count": 102,
+  "paired_method_run_count": 141,
+  "paired_method_condition_count": 47,
+  "verification_matched_count": 72,
+  "verification_unmatched_count": 0,
+  "method_comparison_rows": 726,
+  "outputs": {
+    "run_level": "run_level.csv",
+    "condition_summary": "condition_summary.csv",
+    "failure_summary": "failure_summary.csv",
+    "method_comparison": "method_comparison.csv",
+    "method_summary": "method_summary.csv",
+    "method_summary_by_fault_type": "method_summary_by_fault_type.csv",
+    "method_summary_by_fault": "method_summary_by_fault.csv",
+    "paired_methods": "paired_methods.csv",
+    "recovery_savings_by_detection": "recovery_savings_by_detection.csv",
+    "paired_methods_summary": "paired_methods_summary.csv",
+    "paired_methods_summary_by_tier": "paired_methods_summary_by_tier.csv",
+    "verification_matched_comparison": "verification_matched_comparison.csv",
+    "verification_matched_summary": "verification_matched_summary.csv"
+  }
+}
