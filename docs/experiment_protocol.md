@@ -95,7 +95,8 @@ interrupted only by a trap learned after it was planned, as for monsters.
   (12 + 12). These cover every message mechanism, including the omission
   control, plus one observation fault and one plan fault. Both verifiers check
   messages against the sender's own sensor facts, so they cannot catch those
-  two. Oracle verification is the upper bound for LLM verification; each
+  two, nor the timeout, which delays a correct message after it is verified.
+  Oracle verification is the upper bound for LLM verification; each
   verification run is compared with the recovery branches of the same fault
   and repetition.
 
@@ -107,10 +108,15 @@ concurrency of each start or resume. Latency therefore depends on concurrency
 and endpoint load; it is a secondary metric, reported as median and
 interquartile range.
 
+Within a paired run the branches always run in the same order: D3, full
+restart, then D1. Calls, tokens, and actions do not depend on this order, but
+wall-clock latency can. D1 resumes from the same checkpoint right after D3, so
+the endpoint may already have cached its prompts. Branch latency is therefore
+compared only against full restart, never D1 against D3.
+
 There is no shared cap on model calls or tokens. All methods have the same
 step limits and request timeout, every run goes to completion, and the calls
-and tokens it actually used are measured. A comparison at matched budgets can
-be computed from these measurements afterwards.
+and tokens it actually used are measured.
 
 The scripted rehearsal makes about 3,000 model-equivalent calls per
 repetition. Checkpoint restart and D2 are still implemented but are not in
@@ -198,7 +204,10 @@ Phase 1 matrix, kept only to reproduce the archived Phase 1 results.
   are the fault's effect and are not counted;
 - true-world unsafe entries, and the fault-linked subset;
 - wasted work: prefix model calls and tokens discarded by restart, and
-  executed actions retained;
+  executed actions retained. Each recovery branch reports the actions and
+  model calls between its rollback checkpoint and detection that it discards
+  (some of those outputs may later be reused, counted separately), and the
+  actions before the checkpoint it keeps;
 - model calls, tokens, latency, and verifier accuracy and cost;
 - dependency precision and recall (declared and conservative) against
   operational route relevance;
@@ -208,12 +217,19 @@ Phase 1 matrix, kept only to reproduce the archived Phase 1 results.
   - costs are also given relative to full restart in the same run;
 - paired tables:
   - `paired_methods.csv`: one row per paired recovery run, with no recovery,
-    full restart, D1, and D3 side by side, and D1 and D3 minus full restart;
+    full restart, D1, and D3 side by side, and D1 and D3 minus full restart.
+    It gives both episode safety and `safe_recovery`: detection follows harm,
+    so episode safety is lost before any recovery starts;
   - `paired_methods_summary*.csv`: rates and mean differences, with 95%
     intervals from a bootstrap that resamples maps;
   - `verification_matched_*.csv`: each verification run next to the recovery
     branches of the same fault and repetition, split into faults the verifier
-    can detect (message faults) and those it cannot;
+    can detect (message content faults) and those it cannot (observation,
+    plan, and timeout faults);
+  - `recovery_savings_by_detection.csv`: for each paired run, the share of
+    full restart's model calls that D1 and D3 save, with the detection tick.
+    `scripts/plot_recovery_savings.py` plots it, to test whether later
+    detection keeps more completed work;
 - bookkeeping cost: dependency-graph nodes and edges, checkpoint bytes, and
   reuse-check latency.
 

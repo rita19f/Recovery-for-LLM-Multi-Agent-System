@@ -156,6 +156,9 @@ python scripts/run_batch.py configs/suite_batch.json \
 python scripts/aggregate_results.py \
   results/batches/suite-v1/batch-summary.json \
   --output results/summaries/suite
+python scripts/plot_recovery_savings.py \
+  --input results/summaries/suite/recovery_savings_by_detection.csv \
+  --output-dir results/summaries/suite   # needs matplotlib
 ```
 
 Replay a run in the browser:

@@ -21,6 +21,7 @@ from aggregate_results import (  # noqa: E402
     method_summary_rows,
     paired_method_rows,
     paired_method_summary_rows,
+    recovery_savings_rows,
     verification_matched_rows,
 )
 from build_suite_batch import VERIFY_FAULTS, VERIFY_MODES, build_manifest  # noqa: E402
@@ -252,6 +253,24 @@ class MethodAggregationTest(unittest.TestCase):
             self.assertIsNotNone(pair[f"{method}_llm_calls"], method)
         self.assertEqual(pair["full_restart_goal"], True)
         self.assertEqual(pair["selective_structured_goal_minus_full"], 0)
+        # Harm precedes detection: the episode is unsafe, but recovery added
+        # no violation.
+        for method in PAIRED_METHODS:
+            self.assertFalse(pair[f"{method}_safe"], method)
+            self.assertTrue(pair[f"{method}_safe_recovery"], method)
+        self.assertIsNone(pair["no_recovery_safe_recovery"])
+        self.assertEqual(pair["selective_structured_safe_recovery_minus_full"], 0)
+        # Wasted work: full restart keeps nothing; a checkpoint branch keeps
+        # the actions before its checkpoint and discards only the rest.
+        full = by_method["full_restart"]
+        selective = by_method["selective_structured"]
+        self.assertEqual(full["retained_executed_actions"], 0)
+        self.assertEqual(
+            selective["retained_executed_actions"] + selective["wasted_executed_actions"],
+            full["wasted_executed_actions"],
+        )
+        self.assertIsNotNone(full["wasted_llm_calls"])
+        self.assertIsNone(by_method["clean"]["wasted_executed_actions"])
         self.assertEqual(
             pair["selective_structured_llm_calls_minus_full"],
             by_method["selective_structured"]["llm_calls"]
@@ -264,8 +283,22 @@ class MethodAggregationTest(unittest.TestCase):
         self.assertEqual(
             by_summary["selective_structured"]["latency_ms_median"], round(latency, 1)
         )
+        # Savings are the share of full restart's model calls a branch avoids.
+        (savings,) = recovery_savings_rows(rows)
+        full_calls = by_method["full_restart"]["backend_calls"]
+        self.assertGreater(full_calls, 0)
+        self.assertEqual(savings["full_restart_calls"], full_calls)
+        self.assertEqual(savings["detection_tick"], pair["detection_tick"])
+        for method in ("selective_conservative", "selective_structured"):
+            self.assertEqual(
+                savings[f"{method}_saved_share"],
+                round(1 - by_method[method]["backend_calls"] / full_calls, 4),
+            )
         (summary,) = paired_method_summary_rows([pair], ("backend", "fault_role"))
         self.assertEqual(summary["n_pairs"], 1)
+        self.assertEqual(summary["selective_structured_safe_recovery_rate"], 1.0)
+        self.assertEqual(summary["selective_structured_safe_rate"], 0.0)
+        self.assertNotIn("no_recovery_safe_recovery_rate", summary)
         # One map cannot give a map-clustered interval.
         self.assertIsNone(summary["selective_structured_llm_calls_minus_full_ci_low"])
 
@@ -274,7 +307,10 @@ class MethodAggregationTest(unittest.TestCase):
         self.assertEqual(unmatched, 0)
         (item,) = matched
         self.assertEqual(item["verification_method"], "oracle_verify")
-        self.assertTrue(item["verifier_can_detect"])
+        # A timeout delays a correct message after verification, so the
+        # verifier cannot catch it.
+        self.assertEqual(item["fault_kind"], "timeout")
+        self.assertFalse(item["verifier_can_detect"])
         self.assertEqual(item["full_restart_goal"], True)
         self.assertIsNotNone(item["verify_llm_calls"])
         # The lossy self-report reuses a plan into the monster; D3 does not.

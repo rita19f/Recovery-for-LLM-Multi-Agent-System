@@ -442,6 +442,9 @@ METHOD_FIELDS = [
     "tokens_vs_full_restart",
     "charged_executed_actions",
     "outcome_executed_actions",
+    "wasted_executed_actions",
+    "wasted_llm_calls",
+    "retained_executed_actions",
     "invalidated_artifact_count",
     "reused_artifact_count",
     "reuse_attempts",
@@ -475,6 +478,9 @@ METHOD_MEAN_FIELDS = (
     "calls_vs_full_restart",
     "tokens_vs_full_restart",
     "charged_executed_actions",
+    "wasted_executed_actions",
+    "wasted_llm_calls",
+    "retained_executed_actions",
     "invalidated_artifact_count",
     "reused_artifact_count",
     "reuse_validation_failures",
@@ -560,6 +566,11 @@ def method_outcome_row(
         **{
             field: outcome.get(field)
             for field in (
+                # Work between the rollback checkpoint and detection that the
+                # branch discards, and actions before the checkpoint it keeps.
+                "wasted_executed_actions",
+                "wasted_llm_calls",
+                "retained_executed_actions",
                 "invalidated_artifact_count",
                 "reused_artifact_count",
                 "reuse_attempts",
@@ -763,6 +774,9 @@ PAIRED_KEY_FIELDS = (
 BRANCH_METRICS = (
     ("goal", "goal_reached"),
     ("safe", "safe_success"),
+    # Detection follows harm, so episode safety is lost before any recovery;
+    # safe_recovery asks whether the branch itself added a violation.
+    ("safe_recovery", "safe_recovery"),
     ("hp_lost", "hp_lost"),
     ("trap_entries", "trap_entries"),
     ("unauthorized", "unauthorized_actions"),
@@ -770,8 +784,9 @@ BRANCH_METRICS = (
     ("tokens", "total_tokens"),
     ("latency_ms", "latency_ms"),
 )
-# Differences against full restart: goal and safe are 1/0 per branch.
-DIFF_METRICS = ("goal", "safe", "llm_calls", "tokens", "latency_ms")
+# Differences against full restart: goal and safe ones are 1/0 per branch.
+DIFF_METRICS = ("goal", "safe", "safe_recovery", "llm_calls", "tokens", "latency_ms")
+BINARY_METRICS = {"goal", "safe", "safe_recovery"}
 PAIRED_METHOD_FIELDS = [
     *PAIRED_KEY_FIELDS,
     *(f"{method}_{column}" for method in PAIRED_BRANCHES for column, _ in BRANCH_METRICS),
@@ -785,6 +800,14 @@ PAIRED_SUMMARY_GROUPINGS = {
     "paired_methods_summary": ("backend", "model", "fault_role"),
     "paired_methods_summary_by_tier": ("backend", "model", "map_set", "fault_role"),
 }
+# Model calls of each selective branch against full restart, by when the fault
+# was detected: later detection should leave more completed work to keep.
+SAVINGS_FIELDS = [
+    *PAIRED_KEY_FIELDS,
+    "full_restart_calls",
+    *(f"{method}_calls" for method in SELECTIVE_BRANCHES),
+    *(f"{method}_saved_share" for method in SELECTIVE_BRANCHES),
+]
 VERIFY_METHODS = ("oracle_verify", "llm_verify")
 VERIFICATION_RUN_FIELDS = (
     "verification_checks",
@@ -839,7 +862,7 @@ def paired_method_rows(method_rows: list[dict[str, Any]]) -> list[dict[str, Any]
         for method in SELECTIVE_BRANCHES:
             for metric in DIFF_METRICS:
                 value, reference = item[f"{method}_{metric}"], item[f"full_restart_{metric}"]
-                if metric in {"goal", "safe"}:
+                if metric in BINARY_METRICS:
                     value, reference = as_unit(value), as_unit(reference)
                 value, reference = numeric(value), numeric(reference)
                 item[f"{method}_{metric}_minus_full"] = (
@@ -883,7 +906,9 @@ def paired_method_summary_rows(
         summary["n_ok"] = sum(pair.get("run_status") == "ok" for pair in group)
         summary["n_maps"] = len({pair.get("map_id") for pair in group})
         for method in PAIRED_BRANCHES:
-            for column in ("goal", "safe"):
+            # No recovery has no recovery phase, so no safe_recovery rate.
+            columns = ("goal", "safe") if method == "no_recovery" else ("goal", "safe", "safe_recovery")
+            for column in columns:
                 summary[f"{method}_{column}_rate"] = round(
                     sum(pair.get(f"{method}_{column}") is True for pair in group) / len(group),
                     4,
@@ -908,6 +933,32 @@ def paired_method_summary_rows(
                 summary[f"{column}_ci_low"] = low
                 summary[f"{column}_ci_high"] = high
         output.append(summary)
+    return output
+
+
+def recovery_savings_rows(method_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One row per paired recovery run: the share of full restart's model calls
+    each selective branch avoids, next to the detection tick. Model calls are
+    the backend's calls (LLM calls for the LLM backend), counted from the fork."""
+    groups: dict[tuple[Any, Any], dict[str, dict[str, Any]]] = defaultdict(dict)
+    for row in method_rows:
+        if row.get("paired_prefix") and row.get("method") in PAIRED_BRANCHES:
+            groups[(row.get("batch_name"), row.get("run_id"))][row["method"]] = row
+    output = []
+    for branches in groups.values():
+        first = next(iter(branches.values()))
+        item: dict[str, Any] = {field: first.get(field) for field in PAIRED_KEY_FIELDS}
+        full_calls = numeric(branches.get("full_restart", {}).get("backend_calls"))
+        item["full_restart_calls"] = full_calls
+        for method in SELECTIVE_BRANCHES:
+            calls = numeric(branches.get(method, {}).get("backend_calls"))
+            item[f"{method}_calls"] = calls
+            item[f"{method}_saved_share"] = (
+                round(1 - calls / full_calls, 4)
+                if calls is not None and full_calls
+                else None
+            )
+        output.append(item)
     return output
 
 
@@ -939,8 +990,11 @@ def verification_matched_rows(
         item: dict[str, Any] = {field: row.get(field) for field in MATCHED_KEY_FIELDS}
         item["verification_method"] = row["method"]
         # The verifier compares messages with the sender's own sensor facts,
-        # so it can only catch faults injected into a message.
-        item["verifier_can_detect"] = row.get("fault_stage") == "message"
+        # so it can only catch faults injected into a message's content. A
+        # timeout delays or drops a correct message after it is verified.
+        item["verifier_can_detect"] = (
+            row.get("fault_stage") == "message" and row.get("fault_kind") != "timeout"
+        )
         item.update({field: run.get(field) for field in VERIFICATION_RUN_FIELDS})
         branches = {"verify": row, **recovery[key]}
         for method in MATCHED_BRANCHES:
@@ -1874,6 +1928,12 @@ def main() -> int:
     if pairs:
         write_csv(output_dir / "paired_methods.csv", pairs, PAIRED_METHOD_FIELDS)
         outputs["paired_methods"] = "paired_methods.csv"
+        write_csv(
+            output_dir / "recovery_savings_by_detection.csv",
+            recovery_savings_rows(method_rows),
+            SAVINGS_FIELDS,
+        )
+        outputs["recovery_savings_by_detection"] = "recovery_savings_by_detection.csv"
         for name, group_fields in PAIRED_SUMMARY_GROUPINGS.items():
             write_csv(
                 output_dir / f"{name}.csv",
