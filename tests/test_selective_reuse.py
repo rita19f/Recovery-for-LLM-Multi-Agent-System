@@ -27,7 +27,7 @@ from recovery_harness import (  # noqa: E402
 )
 
 
-MECHANICS_DIR = PROJECT_ROOT / "maps" / "mechanics"
+MECHANICS_DIR = PROJECT_ROOT / "maps" / "cand" / "mechanics"
 
 
 def load(name: str) -> dict:

@@ -18,6 +18,7 @@ from recovery_harness import (
     ScriptedBackend,
     read_json,
     redact_secrets,
+    resolve_llm_settings,
     run_experiment,
     run_scheduler_preflight,
     validate_map,
@@ -54,26 +55,13 @@ def build_backend(args: argparse.Namespace):
     if args.backend == "dry-run":
         return DryRunBackend()
 
-    url = os.environ.get("LLM_CHAT_COMPLETIONS_URL")
-    key = os.environ.get("LLM_API_KEY")
-    model = os.environ.get("LLM_MODEL")
-    missing = [
-        name
-        for name, value in (
-            ("LLM_CHAT_COMPLETIONS_URL", url),
-            ("LLM_API_KEY", key),
-            ("LLM_MODEL", model),
-        )
-        if not value
-    ]
-    if missing:
-        raise ValueError("missing environment variables: " + ", ".join(missing))
+    settings = resolve_llm_settings(os.environ)
     return LLMBackend(
-        url=url,
-        key=key,
-        model=model,
+        url=settings["url"],
+        key=settings["key"],
+        model=settings["model"],
         timeout=args.timeout,
-        reasoning_effort=os.environ.get("LLM_REASONING_EFFORT", "none"),
+        reasoning_effort=settings["reasoning_effort"],
     )
 
 
@@ -234,8 +222,13 @@ def main() -> int:
     output_dir = args.output or default_output_dir(
         project_root, data["id"], args.mode, args.backend, args.fault
     )
-    endpoint = os.environ.get("LLM_CHAT_COMPLETIONS_URL", "")
-    endpoint_host = (urllib.parse.urlparse(endpoint).hostname or "").lower()
+    try:
+        llm = resolve_llm_settings(os.environ) if args.backend == "llm" else None
+    except ValueError:
+        llm = None  # build_backend reports the missing settings below
+    endpoint_host = (
+        (urllib.parse.urlparse(llm["url"]).hostname or "").lower() if llm else ""
+    )
     config = {
         "map_path": str(args.map.resolve()),
         "map_id": data["id"],
@@ -254,12 +247,10 @@ def main() -> int:
         "scripted_declarations": (
             args.scripted_declarations if args.backend == "scripted" else None
         ),
-        "model": os.environ.get("LLM_MODEL") if args.backend == "llm" else None,
-        "reasoning_effort": (
-            os.environ.get("LLM_REASONING_EFFORT", "none")
-            if args.backend == "llm"
-            else None
-        ),
+        "provider": llm["provider"] if llm else None,
+        "endpoint_host": endpoint_host or None,
+        "model": llm["model"] if llm else None,
+        "reasoning_effort": llm["reasoning_effort"] if llm else None,
         "temperature": (
             None
             if args.backend != "llm" or endpoint_host == "api.openai.com"
@@ -289,7 +280,7 @@ def main() -> int:
         failure_latency_ms = round(
             (perf_counter_ns() - execution_started_ns) / 1_000_000, 3
         )
-        error_text = redact_secrets(str(exc), [os.environ.get("LLM_API_KEY", "")])
+        error_text = redact_secrets(str(exc), [llm["key"] if llm else ""])
         output_dir.mkdir(parents=True, exist_ok=True)
         (output_dir / "config.json").write_text(json.dumps(config, indent=2) + "\n")
         if backend is not None:
@@ -311,6 +302,7 @@ def main() -> int:
             json.dumps(
                 {
                     "status": "error",
+                    "error_type": type(exc).__name__,
                     "output": str(output_dir),
                     "error": error_text,
                     "latency_ms": {"end_to_end": failure_latency_ms},

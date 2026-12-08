@@ -36,9 +36,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--input",
         type=Path,
-        default=Path("results/summaries/recovery_savings_by_detection.csv"),
+        default=Path("results/summaries/suite/recovery_savings_by_detection.csv"),
     )
-    parser.add_argument("--output-dir", type=Path, default=Path("results/summaries"))
+    parser.add_argument("--output-dir", type=Path, default=Path("results/summaries/suite"))
     return parser.parse_args()
 
 

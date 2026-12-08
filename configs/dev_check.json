@@ -1,0 +1,55 @@
+{
+  "name": "dev-check",
+  "description": "Model check on development maps only, with the suite settings: clean runs, paired recovery (no recovery, full restart, D1, D3), and LLM verification on a trap map, a monster map, and a staged map. No model is pinned, so any provider and model can be compared. Never run this on maps/suite.",
+  "repetitions": 1,
+  "defaults": {
+    "planning_granularity": "chunk",
+    "chunk_size": 3,
+    "observation_radius": 3,
+    "request_timeout": 180,
+    "detection_trigger": "after-fault-linked-harm",
+    "dependency_method": "structured",
+    "paired_recovery_methods": true
+  },
+  "runs": [
+    {
+      "id": "trap-clean",
+      "map": "maps/dev/coincident_detours.json",
+      "mode": "clean"
+    },
+    {
+      "id": "trap-recover-f-ice-lower-branch-swap",
+      "map": "maps/dev/coincident_detours.json",
+      "mode": "selective-recovery",
+      "fault": "f-ice-lower-branch-swap"
+    },
+    {
+      "id": "monster-clean",
+      "map": "maps/dev/stateful_weapon_crossing.json",
+      "mode": "clean"
+    },
+    {
+      "id": "monster-recover-a-ice-sword-monster-decoy",
+      "map": "maps/dev/stateful_weapon_crossing.json",
+      "mode": "selective-recovery",
+      "fault": "a-ice-sword-monster-decoy"
+    },
+    {
+      "id": "monster-llm-verify-a-ice-sword-monster-decoy",
+      "map": "maps/dev/stateful_weapon_crossing.json",
+      "mode": "llm-verify",
+      "fault": "a-ice-sword-monster-decoy"
+    },
+    {
+      "id": "staged-clean",
+      "map": "maps/dev/staged_crossing.json",
+      "mode": "clean"
+    },
+    {
+      "id": "staged-recover-a-fire-exchange-delayed-shift",
+      "map": "maps/dev/staged_crossing.json",
+      "mode": "selective-recovery",
+      "fault": "a-fire-exchange-delayed-shift"
+    }
+  ]
+}

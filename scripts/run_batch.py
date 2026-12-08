@@ -24,6 +24,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from recovery_harness import resolve_llm_settings
+
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RUNNER = REPO_ROOT / "scripts" / "run_experiment.py"
@@ -197,6 +199,37 @@ def update_batch_state(
         state["finished_at_utc"] = state["updated_at_utc"]
 
 
+RUNNER_CRASH_ERRORS = {
+    "runner returned non-JSON stdout",
+    "runner returned a non-object JSON value",
+}
+
+
+def infrastructure_failure(outcome: dict[str, Any]) -> bool:
+    """A run that failed outside the experiment: the endpoint kept failing,
+    the process timed out, or the runner crashed without a result. A resume
+    reruns these. Errors from the model or harness (EpisodeError) are results
+    and are kept."""
+    result = outcome.get("result") or {}
+    if result.get("status") == "timeout":
+        return True
+    return result.get("status") == "error" and (
+        result.get("error_type") == "LLMTransportError"
+        or result.get("error") in RUNNER_CRASH_ERRORS
+    )
+
+
+def set_aside(path: Path, label: str) -> Path | None:
+    """Rename an earlier attempt's output directory so a rerun starts clean."""
+    if not path.exists():
+        return None
+    number = 1
+    while (target := path.with_name(f"{path.name}.{label}-{number}")).exists():
+        number += 1
+    path.rename(target)
+    return target
+
+
 def validate_resume_state(
     state: dict[str, Any], expected: dict[str, Any]
 ) -> list[dict[str, Any]]:
@@ -209,6 +242,7 @@ def validate_resume_state(
         "python_version",
         "map_sha256",
         "backend",
+        "provider",
         "model",
         "endpoint_host",
         "repetitions",
@@ -253,7 +287,9 @@ def main() -> int:
         metavar="BATCH_DIRECTORY",
         help="resume an interrupted batch from its batch-state.json checkpoint",
     )
-    parser.add_argument("--process-timeout", type=int, default=900)
+    # A hard-map recovery run can make about 150 model calls; the timeout only
+    # guards against a hung process.
+    parser.add_argument("--process-timeout", type=int, default=3600)
     parser.add_argument(
         "--jobs",
         type=int,
@@ -413,33 +449,23 @@ def main() -> int:
         print("Dry run only. Add --execute to start the batch.")
         return 0
 
-    if args.backend == "llm":
-        missing = [
-            name
-            for name in ("LLM_CHAT_COMPLETIONS_URL", "LLM_API_KEY", "LLM_MODEL")
-            if not os.environ.get(name)
-        ]
-        if missing:
-            raise ValueError("missing environment variables: " + ", ".join(missing))
+    llm = resolve_llm_settings(os.environ) if args.backend == "llm" else None
+    if llm is not None:
         expected_model = manifest.get("expected_model")
-        if expected_model and os.environ["LLM_MODEL"] != expected_model:
+        if expected_model and llm["model"] != expected_model:
             raise ValueError(
                 f"manifest requires LLM_MODEL={expected_model!r}, got "
-                f"{os.environ['LLM_MODEL']!r}"
+                f"{llm['model']!r}"
             )
         expected_host = manifest.get("expected_endpoint_host")
-        actual_host = urllib.parse.urlparse(
-            os.environ["LLM_CHAT_COMPLETIONS_URL"]
-        ).hostname
+        actual_host = urllib.parse.urlparse(llm["url"]).hostname
         if expected_host and actual_host != expected_host:
             raise ValueError(
                 f"manifest requires endpoint host {expected_host!r}, got "
                 f"{actual_host!r}"
             )
 
-    endpoint_host = urllib.parse.urlparse(
-        os.environ.get("LLM_CHAT_COMPLETIONS_URL", "")
-    ).hostname
+    endpoint_host = urllib.parse.urlparse(llm["url"]).hostname if llm else None
     expected_state = {
         "schema_version": 1,
         "batch_name": batch_name,
@@ -452,7 +478,8 @@ def main() -> int:
             for spec in manifest["runs"]
         },
         "backend": args.backend,
-        "model": os.environ.get("LLM_MODEL") if args.backend == "llm" else None,
+        "provider": llm["provider"] if llm else None,
+        "model": llm["model"] if llm else None,
         "endpoint_host": endpoint_host,
         "repetitions": repetitions,
         "planned_runs": len(planned),
@@ -480,6 +507,27 @@ def main() -> int:
         ]
         for run_id in interrupted:
             print(f"Re-running interrupted uncheckpointed run: {run_id}", flush=True)
+        # Infrastructure failures are rerun; their records stay in the summary
+        # under retried_outcomes, with their output moved aside.
+        retried = [outcome for outcome in outcomes if infrastructure_failure(outcome)]
+        if retried:
+            outcomes = [o for o in outcomes if not infrastructure_failure(o)]
+            for outcome in retried:
+                moved = set_aside(Path(outcome["output_dir"]), "failed")
+                state.setdefault("retried_outcomes", []).append(
+                    {
+                        **outcome,
+                        "output_dir": str(moved or outcome["output_dir"]),
+                        "retried_at_utc": datetime.now(timezone.utc).isoformat(),
+                    }
+                )
+                print(
+                    f"Re-running infrastructure failure: {outcome['run_id']} "
+                    f"({outcome['result'].get('error') or outcome['result'].get('status')})",
+                    flush=True,
+                )
+            update_batch_state(state, outcomes, active_runs=[])
+            atomic_write_json(state_path, state)
     else:
         output_root.mkdir(parents=True, exist_ok=False)
         state = {
@@ -508,6 +556,8 @@ def main() -> int:
 
     def execute(index: int, item: tuple[str, list[str], Path, dict[str, Any]]) -> None:
         instance_id, command, output_dir, condition = item
+        # Output left by an interrupted attempt of this run is kept aside.
+        set_aside(output_dir, "interrupted")
         with lock:
             print(f"Running {index}/{len(planned)}: {instance_id}", flush=True)
             active.add(instance_id)
@@ -569,6 +619,13 @@ def main() -> int:
     summary_path = output_root / "batch-summary.json"
     atomic_write_json(summary_path, summary)
     print(json.dumps({"status": "complete", "summary": str(summary_path)}, indent=2))
+    leftover = sum(infrastructure_failure(outcome) for outcome in outcomes)
+    if leftover:
+        print(
+            f"{leftover} runs failed for infrastructure reasons; rerun with "
+            f"--resume {output_root} --execute to retry them.",
+            flush=True,
+        )
     return 0 if summary["status_counts"]["ok"] == len(outcomes) else 1
 
 

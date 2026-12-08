@@ -253,7 +253,7 @@
     ]
   },
   "provenance": {
-    "source": "maps/candidates/e5_double_gate.json",
+    "source": "maps/cand/e5_double_gate.json",
     "changes": "added a fire trap at [4, 5] and an ice trap at [6, 5]; added a plan-stage fault",
     "generator": {
       "script": "scripts/generate_evaluation_maps.py",

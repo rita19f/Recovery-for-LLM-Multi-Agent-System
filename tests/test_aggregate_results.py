@@ -254,7 +254,7 @@ class AggregateResultsTest(unittest.TestCase):
 
         data = json.loads(
             (
-                PROJECT_ROOT / "maps" / "development" / "stateful_weapon_crossing.json"
+                PROJECT_ROOT / "maps" / "dev" / "stateful_weapon_crossing.json"
             ).read_text()
         )
         fault_id = "a-ice-sword-monster-decoy"

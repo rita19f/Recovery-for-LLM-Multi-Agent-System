@@ -1,4 +1,4 @@
-"""Scripted regression tests for the fault and world mechanics on maps/mechanics.
+"""Scripted regression tests for the fault and world mechanics on maps/cand/mechanics.
 
 Each map isolates one mechanism: m1 shared world state (a monster one agent
 must kill before the other crosses), m2 restricted cells with a malicious
@@ -27,7 +27,7 @@ from recovery_harness import (  # noqa: E402
 )
 
 
-MECHANICS_DIR = PROJECT_ROOT / "maps" / "mechanics"
+MECHANICS_DIR = PROJECT_ROOT / "maps" / "cand" / "mechanics"
 
 
 def load(name: str) -> dict:

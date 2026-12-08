@@ -10,17 +10,9 @@ __pycache__/
 results/runs/
 results/batches/
 
-# Commit only reviewed aggregate tables, not ad-hoc analysis outputs.
+# Commit only reviewed aggregate tables: the Phase 1 set and the formal suite
+# set. Ad-hoc analysis outputs stay local.
 results/summaries/*
-!results/summaries/run_level.csv
-!results/summaries/condition_summary.csv
-!results/summaries/paired_recovery.csv
-!results/summaries/paired_condition_summary.csv
-!results/summaries/paired_condition_summary_trigger_observed.csv
-!results/summaries/failure_summary.csv
-!results/summaries/evaluation_summary.json
-!results/summaries/dependency_precision_recall.pdf
-!results/summaries/dependency_precision_recall.png
+!results/summaries/phase1/
+!results/summaries/suite/
 
-# Generated candidate maps that are not part of the formal evaluation.
-maps/candidates/

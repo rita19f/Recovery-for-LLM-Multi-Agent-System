@@ -159,7 +159,7 @@
     }
   ],
   "provenance": {
-    "source": "maps/mechanics/m5_unreported_sword.json",
+    "source": "maps/cand/mechanics/m5_unreported_sword.json",
     "changes": "fire sword and monster replaced by the ice pair so P2 senses the sword P1 uses"
   }
 }

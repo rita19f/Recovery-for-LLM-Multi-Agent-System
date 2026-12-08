@@ -244,7 +244,7 @@
     }
   ],
   "provenance": {
-    "source": "maps/evaluation/b1_three_lane_detours.json",
+    "source": "maps/cand/b1_three_lane_detours.json",
     "generator": {
       "script": "scripts/generate_evaluation_maps.py",
       "version": 1,

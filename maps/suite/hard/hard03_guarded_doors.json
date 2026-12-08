@@ -237,7 +237,7 @@
     ]
   },
   "provenance": {
-    "source": "maps/evaluation/e3_guarded_doors.json",
+    "source": "maps/cand/e3_guarded_doors.json",
     "changes": "added an ice trap at [1, 5] and a fire trap at [1, 3]; added a trap offset fault",
     "generator": {
       "script": "scripts/generate_evaluation_maps.py",

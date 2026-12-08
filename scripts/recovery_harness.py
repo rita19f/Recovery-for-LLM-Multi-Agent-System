@@ -24,7 +24,7 @@ from heapq import heappop, heappush
 from itertools import count
 from pathlib import Path
 from time import perf_counter_ns
-from typing import Any, Iterable
+from typing import Any, Iterable, Mapping
 
 
 AGENTS = ("P1", "P2")
@@ -69,7 +69,8 @@ PAIRED_METHOD_ORDER = (
 CONTEXT_FACT_TYPES = {"request", "communication_alert"}
 LOOP_REPETITIONS = 3
 MAX_LOOP_PERIOD = 2
-MAX_TRANSPORT_ATTEMPTS = 3
+# Five attempts with 1, 2, 4, 8 s backoff ride out a short endpoint outage.
+MAX_TRANSPORT_ATTEMPTS = 5
 TRANSIENT_HTTP_STATUS = frozenset({408, 429, 500, 502, 503, 504})
 MAX_RETRY_AFTER_SECONDS = 30.0
 
@@ -106,6 +107,63 @@ def redact_secrets(text: str, secrets: Iterable[str] = ()) -> str:
     return OPENAI_KEY_PATTERN.sub("[REDACTED]", text)
 
 
+# Chat-completions providers the harness supports. LLM_PROVIDER selects one,
+# with its default endpoint and its own key variable, so a key is never sent to
+# another provider. Without LLM_PROVIDER, LLM_CHAT_COMPLETIONS_URL and
+# LLM_API_KEY name any compatible endpoint directly.
+LLM_PROVIDERS = {
+    "tritonai": ("https://tritonai-api.ucsd.edu/v1/chat/completions", "TRITONAI_API_KEY"),
+    "together": ("https://api.together.xyz/v1/chat/completions", "TOGETHER_API_KEY"),
+    "openai": ("https://api.openai.com/v1/chat/completions", "OPENAI_API_KEY"),
+}
+
+
+def resolve_llm_settings(environ: Mapping[str, str]) -> dict[str, str]:
+    """Endpoint, key, and model for the LLM backend, from environment variables.
+
+    Raises ValueError naming every missing or unknown setting.
+    """
+    provider = (environ.get("LLM_PROVIDER") or "").strip().lower()
+    if provider:
+        if provider not in LLM_PROVIDERS:
+            raise ValueError(
+                f"unknown LLM_PROVIDER {provider!r}; use one of "
+                + ", ".join(sorted(LLM_PROVIDERS))
+            )
+        url, key_name = LLM_PROVIDERS[provider]
+    else:
+        url, key_name = environ.get("LLM_CHAT_COMPLETIONS_URL", ""), "LLM_API_KEY"
+        # Label a known endpoint by its provider; the key stays LLM_API_KEY.
+        host = urllib.parse.urlparse(url).hostname
+        provider = next(
+            (
+                name
+                for name, (default, _) in LLM_PROVIDERS.items()
+                if urllib.parse.urlparse(default).hostname == host
+            ),
+            "custom",
+        )
+    settings = {
+        "provider": provider,
+        "url": url,
+        "key": environ.get(key_name, ""),
+        "model": environ.get("LLM_MODEL", ""),
+        "reasoning_effort": environ.get("LLM_REASONING_EFFORT") or "none",
+    }
+    missing = [
+        name
+        for name, value in (
+            ("LLM_PROVIDER or LLM_CHAT_COMPLETIONS_URL", settings["url"]),
+            (key_name, settings["key"]),
+            ("LLM_MODEL", settings["model"]),
+        )
+        if not value
+    ]
+    if missing:
+        raise ValueError("missing environment variables: " + ", ".join(missing))
+    return settings
+
+
 class MapValidationError(ValueError):
     """Raised when an environment map is invalid."""
 
@@ -118,6 +176,11 @@ class EpisodeError(RuntimeError):
         # Machine-readable validation codes; the message is for humans and the
         # repair prompt, so metrics never depend on its wording.
         self.codes = list(codes)
+
+
+class LLMTransportError(EpisodeError):
+    """The endpoint could not be reached or kept failing: an infrastructure
+    failure, not a property of the model's output. A resumed batch reruns it."""
 
 
 class LLMResponseParseError(EpisodeError):
@@ -4221,7 +4284,7 @@ class LLMBackend(Backend):
                             "error": f"HTTP {exc.code}: {detail}{hint}",
                         }
                     )
-                    raise EpisodeError(
+                    raise LLMTransportError(
                         f"LLM endpoint returned HTTP {exc.code}: {detail}{hint}"
                     ) from exc
                 # urllib wraps only request-sending errors in URLError; a peer
@@ -4276,11 +4339,11 @@ class LLMBackend(Backend):
                             "error": error_text,
                         }
                     )
-                    raise EpisodeError(
+                    raise LLMTransportError(
                         f"LLM endpoint request failed: {error_text}"
                     ) from exc
             else:
-                raise EpisodeError("LLM transport retry exhausted")
+                raise LLMTransportError("LLM transport retry exhausted")
             response_shape = chat_response_shape(raw)
             try:
                 choice = raw["choices"][0]

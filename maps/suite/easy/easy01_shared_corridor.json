@@ -199,6 +199,6 @@
     }
   ],
   "provenance": {
-    "source": "maps/mechanics/m1_shared_corridor.json"
+    "source": "maps/cand/mechanics/m1_shared_corridor.json"
   }
 }

@@ -27,12 +27,17 @@
     including the way to a sword it needs;
   - for a sword, the monster that needs it blocks every route.
 - The suite maps are frozen: `maps/suite/SHA256SUMS` records them and the
-  tests check it. Model tests use `maps/development/` only
-  (`configs/llm_smoke.json`).
-- `maps/evaluation/` and `maps/mechanics/`: the earlier maps the suite was
-  built from. They are kept to reproduce archived results.
-- `maps/development/`: maps used to design prompts, faults, and metrics, and
-  to test models and settings. They are not in the suite.
+  tests check it. Model tests use `maps/dev/` only (`configs/dev_check.json`).
+- `maps/dev/`: maps used to design prompts, faults, and metrics, and to test
+  models and settings. They share no layout with the suite.
+- `maps/cand/`: the maps the suite was built from; a suite map keeps its
+  source's layout and changes its radius, faults, and sometimes traps or
+  monsters. LLM tests do not use them.
+  - ten generated maps, the sources of medium01-05 and hard01-05. Six of them
+    (`b1`, `b2`, `b4`, `e1`, `e3`, `e4`) were the Phase 1 evaluation maps and
+    are kept to reproduce the archived results.
+  - `mechanics/`: five one-mechanism maps, the sources of easy01-05, used by
+    the scripted unit tests.
 
 Prompts, recovery logic, and the map generator were not tuned on
 evaluation-map LLM outcomes.
@@ -120,8 +125,15 @@ and tokens it actually used are measured.
 
 The scripted rehearsal makes about 3,000 model-equivalent calls per
 repetition. Checkpoint restart and D2 are still implemented but are not in
-this matrix. `configs/evaluation_batch.json` is the
-Phase 1 matrix, kept only to reproduce the archived Phase 1 results.
+this matrix. `configs/phase1_batch.json` is the Phase 1 matrix, kept only to
+reproduce the archived Phase 1 results.
+
+The batch checkpoints after every run. A resumed batch keeps finished runs,
+reruns runs that were cut off or failed for infrastructure reasons (the
+endpoint kept failing after five attempts, the process timed out, or the
+runner crashed), and records the failed attempts under `retried_outcomes`.
+Errors from the model or the harness are results and stay in every
+denominator.
 
 ## Recovery conditions
 

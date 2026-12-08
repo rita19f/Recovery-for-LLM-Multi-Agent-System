@@ -13,9 +13,9 @@ import generate_evaluation_maps as generator  # noqa: E402
 from recovery_harness import run_scheduler_preflight, validate_map  # noqa: E402
 
 
-EVALUATION_DIR = PROJECT_ROOT / "maps" / "evaluation"
-DEVELOPMENT_DIR = PROJECT_ROOT / "maps" / "development"
-EVALUATION_MANIFEST = PROJECT_ROOT / "configs" / "evaluation_batch.json"
+EVALUATION_DIR = PROJECT_ROOT / "maps" / "cand"
+DEVELOPMENT_DIR = PROJECT_ROOT / "maps" / "dev"
+EVALUATION_MANIFEST = PROJECT_ROOT / "configs" / "phase1_batch.json"
 
 # Phase 1 held-out maps whose LLM outcomes have been inspected; they are now
 # development maps and are kept only as scheduler regression fixtures.
@@ -39,9 +39,11 @@ PHASE_ONE_CLASSIFICATIONS = {
 
 
 def load_evaluation_maps() -> dict[str, dict]:
+    # maps/cand also holds candidates the generator no longer produces; the
+    # Phase 1 evaluation maps are the ones it reproduces.
     return {
-        path.name: json.loads(path.read_text())
-        for path in sorted(EVALUATION_DIR.glob("*.json"))
+        name: json.loads((EVALUATION_DIR / name).read_text())
+        for name in sorted(generator.map_filename(t) for t in generator.TEMPLATES)
     }
 
 

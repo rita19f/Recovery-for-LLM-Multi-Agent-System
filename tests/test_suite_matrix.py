@@ -91,7 +91,7 @@ class SuiteCompositionTest(unittest.TestCase):
 
 
 class FrozenSuiteTest(unittest.TestCase):
-    """The suite maps are frozen; model tests use maps/development instead."""
+    """The suite maps are frozen; model tests use maps/dev instead."""
 
     def test_suite_maps_match_their_recorded_checksums(self) -> None:
         import hashlib
@@ -107,10 +107,10 @@ class FrozenSuiteTest(unittest.TestCase):
         }
         self.assertEqual(actual, recorded)
 
-    def test_model_smoke_test_uses_development_maps_only(self) -> None:
-        smoke = json.loads((PROJECT_ROOT / "configs" / "llm_smoke.json").read_text())
-        for run in smoke["runs"]:
-            self.assertTrue(run["map"].startswith("maps/development/"), run["id"])
+    def test_model_check_uses_development_maps_only(self) -> None:
+        check = json.loads((PROJECT_ROOT / "configs" / "dev_check.json").read_text())
+        for run in check["runs"]:
+            self.assertTrue(run["map"].startswith("maps/dev/"), run["id"])
 
 
 class SuiteManifestTest(unittest.TestCase):
@@ -167,7 +167,7 @@ class MethodAggregationTest(unittest.TestCase):
             root = Path(directory)
             manifest = root / "manifest.json"
             output = root / "batch"
-            map_path = "maps/mechanics/m5_unreported_sword.json"
+            map_path = "maps/cand/mechanics/m5_unreported_sword.json"
             fault = "f-sword-report-timeout"
             manifest.write_text(
                 json.dumps(
@@ -339,7 +339,7 @@ class MethodAggregationTest(unittest.TestCase):
             "condition": {
                 "mode": "selective-recovery",
                 "paired_recovery_methods": True,
-                "map": "maps/evaluation/e1_pocket_crossing.json",
+                "map": "maps/cand/e1_pocket_crossing.json",
             }
         }
         rows = method_comparison_rows(row, outcome, None)

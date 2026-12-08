@@ -14,6 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
 from recovery_harness import (  # noqa: E402
+    resolve_llm_settings,
     assess_step_plan_output,
     AttemptTrace,
     count_blocked_known_hazard_proposals,
@@ -25,6 +26,8 @@ from recovery_harness import (  # noqa: E402
     HTTP_USER_AGENT,
     initial_runtime_state,
     LLMBackend,
+    LLMTransportError,
+    LLM_PROVIDERS,
     LLMResponseParseError,
     MOVES,
     ScriptedBackend,
@@ -47,12 +50,12 @@ from recovery_harness import (  # noqa: E402
 )
 
 
-MAP_PATH = PROJECT_ROOT / "maps" / "development" / "shared_static_traps_small.json"
+MAP_PATH = PROJECT_ROOT / "maps" / "dev" / "shared_static_traps_small.json"
 ASYMMETRIC_MAP_PATH = (
-    PROJECT_ROOT / "maps" / "development" / "shared_asymmetric_crossing.json"
+    PROJECT_ROOT / "maps" / "dev" / "shared_asymmetric_crossing.json"
 )
 STATEFUL_MAP_PATH = (
-    PROJECT_ROOT / "maps" / "development" / "stateful_weapon_crossing.json"
+    PROJECT_ROOT / "maps" / "dev" / "stateful_weapon_crossing.json"
 )
 RELEVANT_FAULT = "f-ice-lower-coordinate-shift"
 IRRELEVANT_FAULT = "f-ice-lower-irrelevant-omission"
@@ -2536,6 +2539,106 @@ class RecoveryHarnessTest(unittest.TestCase):
         self.assertEqual(payload["reasoning"], {"enabled": False})
         self.assertEqual(payload["max_tokens"], 1200)
 
+    def test_provider_setting_picks_endpoint_and_its_own_key(self) -> None:
+        environ = {
+            "LLM_PROVIDER": "openai",
+            "OPENAI_API_KEY": "openai-key",
+            "TRITONAI_API_KEY": "triton-key",
+            # A legacy custom endpoint and key are ignored once a provider is set.
+            "LLM_CHAT_COMPLETIONS_URL": "https://tritonai-api.ucsd.edu/v1/chat/completions",
+            "LLM_API_KEY": "legacy-key",
+            "LLM_MODEL": "gpt-5-mini",
+        }
+        settings = resolve_llm_settings(environ)
+        self.assertEqual(settings["provider"], "openai")
+        self.assertEqual(settings["url"], LLM_PROVIDERS["openai"][0])
+        self.assertEqual(settings["key"], "openai-key")
+        self.assertEqual(settings["reasoning_effort"], "none")
+        for provider, (url, key_name) in LLM_PROVIDERS.items():
+            settings = resolve_llm_settings(
+                {"LLM_PROVIDER": provider.upper(), key_name: "k", "LLM_MODEL": "m"}
+            )
+            self.assertEqual((settings["url"], settings["key"]), (url, "k"))
+
+    def test_provider_never_falls_back_to_another_key(self) -> None:
+        with self.assertRaisesRegex(ValueError, "TOGETHER_API_KEY"):
+            resolve_llm_settings(
+                {"LLM_PROVIDER": "together", "LLM_API_KEY": "triton-key", "LLM_MODEL": "m"}
+            )
+        with self.assertRaisesRegex(ValueError, "unknown LLM_PROVIDER"):
+            resolve_llm_settings({"LLM_PROVIDER": "anthropic", "LLM_MODEL": "m"})
+        with self.assertRaisesRegex(ValueError, "LLM_MODEL"):
+            resolve_llm_settings({"LLM_PROVIDER": "openai", "OPENAI_API_KEY": "k"})
+
+    def test_custom_endpoint_uses_url_and_generic_key(self) -> None:
+        settings = resolve_llm_settings(
+            {
+                "LLM_CHAT_COMPLETIONS_URL": "https://example.com/v1/chat/completions",
+                "LLM_API_KEY": "k",
+                "LLM_MODEL": "m",
+                "LLM_REASONING_EFFORT": "low",
+            }
+        )
+        self.assertEqual(settings["provider"], "custom")
+        self.assertEqual(settings["url"], "https://example.com/v1/chat/completions")
+        self.assertEqual(settings["reasoning_effort"], "low")
+        # A known endpoint given by URL is labelled with its provider.
+        settings = resolve_llm_settings(
+            {
+                "LLM_CHAT_COMPLETIONS_URL": LLM_PROVIDERS["tritonai"][0],
+                "LLM_API_KEY": "k",
+                "LLM_MODEL": "m",
+            }
+        )
+        self.assertEqual((settings["provider"], settings["key"]), ("tritonai", "k"))
+
+    def test_openai_payload_uses_strict_schema_and_completion_token_limit(self) -> None:
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps(
+                    {
+                        "choices": [
+                            {
+                                "message": {
+                                    "content": json.dumps({"message_facts": [], "note": "ok"})
+                                },
+                                "finish_reason": "stop",
+                            }
+                        ],
+                        "usage": {},
+                    }
+                ).encode()
+
+        backend = LLMBackend(
+            url=LLM_PROVIDERS["openai"][0],
+            key="test-key",
+            model="gpt-5-mini",
+            reasoning_effort="low",
+        )
+        with patch(
+            "recovery_harness.urllib.request.urlopen", return_value=FakeResponse()
+        ) as mocked:
+            backend._chat(
+                kind="communicate",
+                agent="P1",
+                phase="test",
+                messages=[{"role": "user", "content": "return JSON"}],
+            )
+        payload = json.loads(mocked.call_args.args[0].data)
+        self.assertEqual(payload["response_format"]["type"], "json_schema")
+        self.assertTrue(payload["response_format"]["json_schema"]["strict"])
+        self.assertEqual(payload["reasoning_effort"], "low")
+        self.assertFalse(payload["store"])
+        self.assertIn("max_completion_tokens", payload)
+        self.assertNotIn("max_tokens", payload)
+        self.assertNotIn("temperature", payload)
+
     def test_llm_backend_turns_socket_timeout_into_episode_error(self) -> None:
         backend = LLMBackend(
             url="https://api.together.ai/v1/chat/completions",
@@ -2545,8 +2648,9 @@ class RecoveryHarnessTest(unittest.TestCase):
         with patch(
             "recovery_harness.urllib.request.urlopen",
             side_effect=TimeoutError("read timed out"),
-        ):
-            with self.assertRaisesRegex(EpisodeError, "request failed"):
+        ), patch("recovery_harness.time.sleep"):
+            # An infrastructure failure: a resumed batch reruns it.
+            with self.assertRaisesRegex(LLMTransportError, "request failed"):
                 backend._chat(
                     kind="communicate",
                     agent="P1",

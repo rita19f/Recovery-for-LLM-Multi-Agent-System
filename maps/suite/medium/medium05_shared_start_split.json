@@ -199,7 +199,7 @@
     ]
   },
   "provenance": {
-    "source": "maps/candidates/e2_shared_start_split.json",
+    "source": "maps/cand/e2_shared_start_split.json",
     "generator": {
       "script": "scripts/generate_evaluation_maps.py",
       "version": 1,

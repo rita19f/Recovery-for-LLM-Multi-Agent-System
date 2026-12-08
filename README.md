@@ -72,13 +72,27 @@ reviving the agent. No total-environment-reset recovery is implemented.
 ## Repository layout
 
 ```text
-configs/    batch manifests (configs/suite_batch.json is the suite matrix)
-docs/       experiment protocol and README media
-maps/       the evaluation suite (maps/suite) and the earlier maps it was built from
-scripts/    harness, runners, map generator, aggregation, viewer server
+configs/
+  suite_batch.json    the formal suite matrix (Phase 2)
+  dev_check.json      model check on development maps, any provider or model
+  phase1_batch.json   the Phase 1 matrix, kept to reproduce archived results
+maps/
+  suite/              the frozen 30-map evaluation suite (SHA256SUMS)
+  dev/                development maps for model and prompt tests; the only
+                      maps LLM tests may use
+  cand/               the ten maps the medium and hard suite maps were built
+                      from, including the six Phase 1 evaluation maps
+                      (b1, b2, b4, e1, e3, e4)
+  cand/mechanics/     five one-mechanism maps for the scripted unit tests;
+                      easy01-easy05 were built from them
+results/
+  summaries/phase1/   Phase 1 aggregate tables
+  logs/phase1/        Phase 1 sanitized raw records
+  batches/, runs/     raw outputs (ignored by Git)
+docs/       experiment protocol, map renderings, README media
+scripts/    harness, runners, map generator, aggregation, plots, viewer server
 tests/      deterministic tests (no LLM calls)
 viewer/     browser replay of runs
-results/    raw runs and batches (ignored by Git), archived formal logs, and summaries
 ```
 
 ## Formal results
@@ -90,11 +104,11 @@ malformed-output error.
 Those archived Phase 1 results predate the mixed-state checkpoint/selective
 semantics described above; new recovery results must not be merged with them.
 
-- `results/summaries/`: run-level, condition-level, paired restart versus
-  no-recovery, and failure tables.
-- `results/logs/`: sanitized raw records for every run (configurations, model
-  calls, messages and other artifacts, events, and episode summaries), with a
-  checksum and provenance file. See `results/logs/README.md`.
+- `results/summaries/phase1/`: run-level, condition-level, paired restart
+  versus no-recovery, and failure tables.
+- `results/logs/phase1/`: sanitized raw records for every run (configurations,
+  model calls, messages and other artifacts, events, and episode summaries),
+  with a checksum and provenance file. See `results/logs/phase1/README.md`.
 
 ## Setup
 
@@ -104,12 +118,24 @@ CPython 3.14.2 in a conda environment:
 ```bash
 conda create -n safe-mas-py314 --override-channels -c conda-forge "python=3.14.2=*_cp314"
 conda activate safe-mas-py314
-cp .env.example .env        # then fill in the TritonAI values
+cp .env.example .env        # then fill in your key
 set -a; source .env; set +a
 ```
 
-Required variables: `LLM_CHAT_COMPLETIONS_URL`, `LLM_API_KEY`, `LLM_MODEL`
-(`api-deepseek-4.1-flash`), and `LLM_REASONING_EFFORT` (`low`). Never commit
+`LLM_PROVIDER` selects `tritonai`, `together`, or `openai`. Each provider reads
+its own key (`TRITONAI_API_KEY`, `TOGETHER_API_KEY`, `OPENAI_API_KEY`), so a
+key is never sent to another provider. `LLM_MODEL` names the model on that
+provider and `LLM_REASONING_EFFORT` sets the reasoning effort. Switch
+providers for one command without editing `.env`:
+
+```bash
+LLM_PROVIDER=openai LLM_MODEL=gpt-5-mini \
+  python scripts/run_batch.py configs/dev_check.json --backend llm --jobs 5 --execute
+```
+
+Any other OpenAI-compatible endpoint works with `LLM_PROVIDER` unset and
+`LLM_CHAT_COMPLETIONS_URL` and `LLM_API_KEY` set. The formal suite requires
+`api-deepseek-4.1-flash` on TritonAI with reasoning effort `low`. Never commit
 the real key.
 
 ## Usage
@@ -129,14 +155,14 @@ Test a model or setting on development maps only (the suite maps are frozen
 and never used for tests):
 
 ```bash
-python scripts/run_batch.py configs/llm_smoke.json --backend llm --jobs 5 --execute
+python scripts/run_batch.py configs/dev_check.json --backend llm --jobs 5 --execute
 ```
 
 Run one paired recovery experiment (every recovery method forks from one
 faulty prefix):
 
 ```bash
-python scripts/run_experiment.py maps/development/stateful_weapon_crossing.json \
+python scripts/run_experiment.py maps/dev/stateful_weapon_crossing.json \
   --backend llm --mode selective-recovery --fault a-ice-sword-monster-decoy \
   --planning-granularity chunk --chunk-size 3 --observation-radius 3 \
   --detection-trigger after-fault-linked-harm \
@@ -146,7 +172,16 @@ python scripts/run_experiment.py maps/development/stateful_weapon_crossing.json 
 Run the three-repetition suite batch with six runs at a time, resume it if it
 is interrupted, and aggregate the results. Runs go repetition by repetition in
 a seeded shuffled order. The output path is explicit, so the same batch can be
-resumed without guessing a generated directory name:
+resumed without guessing a generated directory name.
+
+The batch checkpoints after every run. `--resume` keeps finished runs and
+reruns the rest: runs that were cut off, and runs that failed for
+infrastructure reasons (the endpoint kept failing after five attempts, the
+process timed out, or the runner crashed). Their earlier output is kept beside
+the new one (`<run>.interrupted-1`, `<run>.failed-1`) and failed attempts stay
+in the summary under `retried_outcomes`. Errors from the model or the harness
+are results and are not rerun. A resume refuses to start if the code, maps,
+manifest, model, or endpoint changed. Stop the old process before resuming.
 
 ```bash
 python scripts/run_batch.py configs/suite_batch.json \

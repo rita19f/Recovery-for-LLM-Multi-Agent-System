@@ -32,7 +32,7 @@ class RunBatchTest(unittest.TestCase):
                         "runs": [
                             {
                                 "id": "selective",
-                                "map": "maps/development/shared_static_traps_small.json",
+                                "map": "maps/dev/shared_static_traps_small.json",
                                 "mode": "selective-recovery",
                                 "fault": "f-ice-lower-coordinate-shift",
                                 "dependency_method": "structured",
@@ -94,7 +94,7 @@ class RunBatchTest(unittest.TestCase):
                         "runs": [
                             {
                                 "id": "clean",
-                                "map": "maps/development/shared_static_traps_small.json",
+                                "map": "maps/dev/shared_static_traps_small.json",
                                 "mode": "clean",
                             }
                         ],
@@ -150,3 +150,73 @@ class RunBatchTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ResumeRetryTest(unittest.TestCase):
+    def test_resume_reruns_infrastructure_failures_and_interrupted_runs(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / "manifest.json"
+            output = root / "batch"
+            manifest.write_text(
+                json.dumps(
+                    {
+                        "name": "retry-test",
+                        "repetitions": 1,
+                        "defaults": {"planning_granularity": "chunk", "chunk_size": 3},
+                        "runs": [
+                            {
+                                "id": run_id,
+                                "map": "maps/dev/shared_static_traps_small.json",
+                                "mode": "clean",
+                            }
+                            for run_id in ("transport", "model", "interrupted")
+                        ],
+                    }
+                )
+            )
+            command = [sys.executable, str(RUN_BATCH), str(manifest), "--backend", "scripted"]
+            first = subprocess.run(
+                [*command, "--output-root", str(output), "--execute"],
+                cwd=PROJECT_ROOT, text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(first.returncode, 0, first.stderr or first.stdout)
+
+            # Rewrite the checkpoint: the endpoint failed for one run, the model
+            # failed another, and the third was killed mid-run.
+            state_path = output / "batch-state.json"
+            state = json.loads(state_path.read_text())
+            by_id = {outcome["run_id"]: outcome for outcome in state["outcomes"]}
+            by_id["transport-r01"]["result"] = {
+                "status": "error",
+                "error_type": "LLMTransportError",
+                "error": "LLM endpoint returned HTTP 503: unavailable",
+            }
+            by_id["model-r01"]["result"] = {
+                "status": "error",
+                "error_type": "EpisodeError",
+                "error": "plan repairs exhausted",
+            }
+            state["outcomes"] = [by_id["transport-r01"], by_id["model-r01"]]
+            state["active_runs"] = ["interrupted-r01"]
+            state["status"] = "running"
+            state_path.write_text(json.dumps(state))
+
+            resumed = subprocess.run(
+                [*command, "--resume", str(output), "--execute"],
+                cwd=PROJECT_ROOT, text=True, capture_output=True, check=False,
+            )
+            # The model failure is a result, so the batch is not all ok.
+            self.assertEqual(resumed.returncode, 1, resumed.stderr)
+            self.assertIn("Re-running infrastructure failure: transport-r01", resumed.stdout)
+            summary = json.loads((output / "batch-summary.json").read_text())
+            statuses = {o["run_id"]: o["result"]["status"] for o in summary["outcomes"]}
+            self.assertEqual(
+                statuses, {"transport-r01": "ok", "model-r01": "error", "interrupted-r01": "ok"}
+            )
+            (retried,) = summary["retried_outcomes"]
+            self.assertEqual(retried["run_id"], "transport-r01")
+            self.assertTrue(retried["output_dir"].endswith("transport-r01.failed-1"))
+            self.assertTrue(Path(retried["output_dir"]).is_dir())
+            self.assertTrue((output / "interrupted-r01.interrupted-1").is_dir())
+            self.assertTrue((output / "transport-r01" / "episode-summary.json").is_file())

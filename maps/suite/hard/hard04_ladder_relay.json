@@ -272,7 +272,7 @@
     ]
   },
   "provenance": {
-    "source": "maps/evaluation/e4_ladder_relay.json",
+    "source": "maps/cand/e4_ladder_relay.json",
     "changes": "added a fire trap at [1, 7]; added an observation-stage fault",
     "generator": {
       "script": "scripts/generate_evaluation_maps.py",

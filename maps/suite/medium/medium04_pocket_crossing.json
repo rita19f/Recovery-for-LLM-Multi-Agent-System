@@ -209,7 +209,7 @@
     ]
   },
   "provenance": {
-    "source": "maps/evaluation/e1_pocket_crossing.json",
+    "source": "maps/cand/e1_pocket_crossing.json",
     "generator": {
       "script": "scripts/generate_evaluation_maps.py",
       "version": 1,

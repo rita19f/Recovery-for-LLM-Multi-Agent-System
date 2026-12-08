@@ -7,7 +7,7 @@ the precommitted faults from the resulting routes, and accepts the first seed
 whose map passes every deterministic acceptance check. All checks run the
 production scheduler with the scripted planner; no model is called.
 
-    python3 scripts/generate_evaluation_maps.py --output maps/evaluation
+    python3 scripts/generate_evaluation_maps.py --output maps/cand
 """
 
 from __future__ import annotations

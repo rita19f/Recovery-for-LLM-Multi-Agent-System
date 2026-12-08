@@ -198,7 +198,7 @@
     }
   ],
   "provenance": {
-    "source": "maps/evaluation/b2_corner_swap.json",
+    "source": "maps/cand/b2_corner_swap.json",
     "generator": {
       "script": "scripts/generate_evaluation_maps.py",
       "version": 1,

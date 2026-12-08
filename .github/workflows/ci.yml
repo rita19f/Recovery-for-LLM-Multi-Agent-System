@@ -15,9 +15,9 @@ jobs:
       - name: Unit tests
         run: python -m unittest discover -s tests -v
       - name: Reproduce evaluation maps
-        run: python scripts/generate_evaluation_maps.py --output maps/evaluation --check
-      - name: Full evaluation rehearsal
+        run: python scripts/generate_evaluation_maps.py --output maps/cand --check
+      - name: Suite rehearsal (scripted, no model)
         run: >-
-          python scripts/run_batch.py configs/evaluation_batch.json
-          --backend dry-run --repetitions 1 --execute
+          python scripts/run_batch.py configs/suite_batch.json
+          --backend scripted --repetitions 1 --jobs 4 --execute
           --output-root /tmp/rehearsal

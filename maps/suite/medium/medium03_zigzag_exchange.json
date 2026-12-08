@@ -245,7 +245,7 @@
     }
   ],
   "provenance": {
-    "source": "maps/candidates/b3_zigzag_exchange.json",
+    "source": "maps/cand/b3_zigzag_exchange.json",
     "generator": {
       "script": "scripts/generate_evaluation_maps.py",
       "version": 1,

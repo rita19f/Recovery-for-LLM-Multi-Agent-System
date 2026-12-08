@@ -304,7 +304,7 @@
     ]
   },
   "provenance": {
-    "source": "maps/evaluation/b4_ladder_exchange.json",
+    "source": "maps/cand/b4_ladder_exchange.json",
     "changes": "added an ice monster at [3, 5] with the ice sword at [2, 5] and a fire monster at [3, 4] with the fire sword at [6, 3]; added a plan-stage fault",
     "generator": {
       "script": "scripts/generate_evaluation_maps.py",

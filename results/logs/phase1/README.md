@@ -15,7 +15,7 @@ before publication.
 Verify and extract it with:
 
 ```bash
-cd results/logs
+cd results/logs/phase1
 shasum -a 256 -c formal-agent-only-v1.sha256
 mkdir -p /tmp/safe-mas-formal-logs
 tar -xzf formal-agent-only-v1.tar.gz -C /tmp/safe-mas-formal-logs
