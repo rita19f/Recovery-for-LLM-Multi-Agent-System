@@ -161,7 +161,7 @@ class SuiteManifestTest(unittest.TestCase):
         self.assertEqual(defaults["observation_radius"], 3)
         self.assertEqual(
             self.manifest["expected_models"],
-            ["api-glm-5.3-flash", "api-deepseek-4.1-flash"],
+            ["api-glm-5.3-flash", "api-deepseek-4.1-flash", "api-muse-glimmer-30b"],
         )
         self.assertEqual(self.manifest["expected_reasoning_effort"], "low")
 

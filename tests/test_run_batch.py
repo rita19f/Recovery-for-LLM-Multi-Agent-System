@@ -232,7 +232,7 @@ class ModelPinTest(unittest.TestCase):
             "TRITONAI_API_KEY": "unused-test-key",
         }
         for model, effort, message in (
-            ("api-muse-glimmer-30b", "low", "LLM_MODEL in"),
+            ("api-default", "low", "LLM_MODEL in"),
             ("api-glm-5.3-flash", "high", "LLM_REASONING_EFFORT='low'"),
         ):
             with tempfile.TemporaryDirectory() as directory:

@@ -99,8 +99,8 @@ def build_manifest() -> dict:
             "(a malicious request the model may refuse)."
         ),
         "expected_endpoint_host": "tritonai-api.ucsd.edu",
-        # The first suite run uses GLM; DeepSeek may run the same manifest later.
-        "expected_models": ["api-glm-5.3-flash", "api-deepseek-4.1-flash"],
+        # Each model runs the same manifest as a separate batch.
+        "expected_models": ["api-glm-5.3-flash", "api-deepseek-4.1-flash", "api-muse-glimmer-30b"],
         "expected_reasoning_effort": "low",
         "repetitions": 3,
         "defaults": {

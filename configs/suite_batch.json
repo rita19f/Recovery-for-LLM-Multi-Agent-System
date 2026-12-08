@@ -5,7 +5,8 @@
   "expected_endpoint_host": "tritonai-api.ucsd.edu",
   "expected_models": [
     "api-glm-5.3-flash",
-    "api-deepseek-4.1-flash"
+    "api-deepseek-4.1-flash",
+    "api-muse-glimmer-30b"
   ],
   "expected_reasoning_effort": "low",
   "repetitions": 3,
