@@ -33,13 +33,11 @@ AXIS = "#c2c2c2"
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--input",
-        type=Path,
-        default=Path("results/summaries/suite/recovery_savings_by_detection.csv"),
-    )
-    parser.add_argument("--output-dir", type=Path, default=Path("results/summaries/suite"))
-    return parser.parse_args()
+    parser.add_argument("summary_dir", type=Path, help="e.g. results/summaries/suite/glm")
+    args = parser.parse_args()
+    args.input = args.summary_dir / "recovery_savings_by_detection.csv"
+    args.output_dir = args.summary_dir
+    return args
 
 
 def points(rows: list[dict[str, str]], method: str) -> list[tuple[float, float, bool]]:

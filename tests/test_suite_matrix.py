@@ -19,6 +19,7 @@ from aggregate_results import (  # noqa: E402
     PAIRED_METHODS,
     collect_all,
     method_summary_rows,
+    outcome_to_row,
     paired_method_rows,
     paired_method_summary_rows,
     recovery_savings_rows,
@@ -166,6 +167,30 @@ class SuiteManifestTest(unittest.TestCase):
 
 
 class MethodAggregationTest(unittest.TestCase):
+    def test_failed_run_keeps_its_fault_stage_from_the_map_snapshot(self) -> None:
+        data = json.loads(
+            (PROJECT_ROOT / "maps/suite/easy/easy06_trap_fork.json").read_text()
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            run_dir = Path(directory) / "run"
+            run_dir.mkdir()
+            (run_dir / "config.json").write_text(json.dumps({"map_snapshot": data}))
+            outcome = {
+                "run_id": "easy06-always-verify-a-ice-trap-decoy-r02",
+                "output_dir": str(run_dir),
+                "condition": {
+                    "condition_id": "easy06-always-verify-a-ice-trap-decoy",
+                    "map_id": data["id"],
+                    "mode": "always-verify",
+                    "fault_id": "a-ice-trap-decoy",
+                },
+                "result": {"status": "error", "error_type": "EpisodeError", "error": "x"},
+            }
+            row, _ = outcome_to_row({"backend": "llm"}, Path(directory) / "b.json", outcome)
+        # A failed verify run must stay in the "verifier can detect" group.
+        self.assertEqual(row["fault_stage"], "message")
+        self.assertEqual(row["fault_kind"], "coordinate_shift")
+
     def test_paired_and_verification_runs_become_method_rows(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

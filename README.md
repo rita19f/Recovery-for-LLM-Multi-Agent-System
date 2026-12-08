@@ -108,14 +108,14 @@ Run the suite (101 conditions, 3 repetitions), then aggregate and plot
 
 ```bash
 python scripts/run_batch.py configs/suite_batch.json \
-  --backend llm --jobs 6 --output-root results/batches/suite-v1 --execute
-python scripts/aggregate_results.py results/batches/suite-v1/batch-summary.json \
-  --output results/summaries/suite
-python scripts/plot_recovery_savings.py
+  --backend llm --jobs 6 --output-root results/batches/suite-glm-v1 --execute
+python scripts/aggregate_results.py results/batches/suite-glm-v1/batch-summary.json \
+  --output results/summaries/suite/glm
+python scripts/plot_recovery_savings.py results/summaries/suite/glm
 ```
 
 If the batch stops, stop any leftover process and resume with
-`--resume results/batches/suite-v1` in place of `--output-root ...`. Finished
+`--resume results/batches/suite-glm-v1` in place of `--output-root ...`. Finished
 runs are kept; interrupted runs and infrastructure failures (endpoint errors,
 timeouts, crashes) are rerun, and the failed attempts stay in the summary.
 Model and harness errors are results and are not rerun. Resume refuses if the
@@ -132,4 +132,4 @@ http://127.0.0.1:8765.
   `results/summaries/phase1/`, sanitized raw records in `results/logs/phase1/`.
   They predate the current recovery semantics and are not merged with suite
   results.
-- Suite (Phase 2): `results/summaries/suite/`.
+- Suite (Phase 2): `results/summaries/suite/<model>/`.

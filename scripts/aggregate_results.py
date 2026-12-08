@@ -1112,6 +1112,19 @@ def dependency_columns(episode: dict[str, Any]) -> dict[str, Any]:
     return output
 
 
+def snapshot_fault(output_dir: Path, fault_id: Any) -> dict[str, Any]:
+    """The fault as defined in the run's map snapshot. A run that stopped
+    early has no episode summary, but its config.json is written first."""
+    try:
+        config = read_json(output_dir / "config.json")
+    except (OSError, ValueError):
+        return {}
+    for fault in (config.get("map_snapshot") or {}).get("faults", []):
+        if fault.get("id") == fault_id:
+            return fault
+    return {}
+
+
 def outcome_to_row(
     batch: dict[str, Any], batch_path: Path, outcome: dict[str, Any]
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
@@ -1127,6 +1140,11 @@ def outcome_to_row(
     if not isinstance(condition, dict):
         condition = {}
     error_record = load_error(output_dir) if status != "ok" else {}
+    fault_definition = (
+        snapshot_fault(output_dir, condition.get("fault_id"))
+        if status != "ok" and condition.get("fault_id")
+        else {}
+    )
     error_text = error_record.get("error", result.get("error"))
     error_type = error_record.get("error_type")
     stderr_text = outcome.get("stderr", "")
@@ -1194,8 +1212,11 @@ def outcome_to_row(
         "fault_id": episode.get("fault_id", condition.get("fault_id")),
         "fault_class": episode.get("fault_class", condition.get("fault_class")),
         "fault_role": condition.get("fault_role"),
-        "fault_stage": episode.get("fault_stage"),
-        "fault_kind": episode.get("fault_kind"),
+        # A failed run keeps its fault's stage and kind, so it stays in the
+        # same fault-type and verifier groups as the runs that completed.
+        "fault_stage": episode.get("fault_stage")
+        or (fault_definition.get("stage", "message") if fault_definition else None),
+        "fault_kind": episode.get("fault_kind") or fault_definition.get("kind"),
         "fault_selection_rule_type": nested(
             episode, "fault_selection_rule", "type"
         ),
