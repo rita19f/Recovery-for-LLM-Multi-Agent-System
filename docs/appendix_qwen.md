@@ -42,7 +42,7 @@ ssh -N -L 8000:127.0.0.1:8000 ubuntu@<instance-ip> &
 export LLM_CHAT_COMPLETIONS_URL=http://127.0.0.1:8000/v1/chat/completions
 export LLM_API_KEY=$VLLM_API_KEY LLM_MODEL=Qwen/Qwen3-8B-FP8 LLM_REASONING_EFFORT=low
 python scripts/run_batch.py configs/appendix_qwen_batch.json --backend llm \
-  --jobs 6 --output-root results/batches/appendix-qwen3-8b-easy --execute
+  --jobs 10 --output-root results/batches/appendix-qwen3-8b-easy --execute
 ```
 
 Terminate the instance and delete its volume afterwards.
