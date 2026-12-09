@@ -1,11 +1,14 @@
 # Appendix: small self-hosted model (Qwen3-8B)
 
 A one-repetition check of whether the main findings hold for a small open
-model. It reruns the easy tier of `configs/suite_batch.json` (44 runs: 15
-clean, 17 paired recovery, 6 oracle and 6 LLM verification) with
-`Qwen/Qwen3-8B-FP8`. Maps, faults and harness defaults are the suite's; the
-manifest is `configs/appendix_qwen_batch.json`, written by
-`scripts/build_appendix_qwen_batch.py`.
+model. It reruns every run of `configs/suite_batch.json` once with
+`Qwen/Qwen3-8B-FP8`, one batch per tier so each fits the course's $3 daily AWS
+limit: easy (44 runs, `configs/appendix_qwen_batch.json`), medium (32,
+`configs/appendix_qwen_medium_batch.json`) and hard (25,
+`configs/appendix_qwen_hard_batch.json`), written by
+`scripts/build_appendix_qwen_batch.py --tier <tier>`. Maps, faults and harness
+defaults are the suite's. Easy and medium ran on 2026-12-08, hard the next day
+after the instance was stopped and started again.
 
 ## Differences from the main runs
 
@@ -43,6 +46,8 @@ export LLM_CHAT_COMPLETIONS_URL=http://127.0.0.1:8000/v1/chat/completions
 export LLM_API_KEY=$VLLM_API_KEY LLM_MODEL=Qwen/Qwen3-8B-FP8 LLM_REASONING_EFFORT=low
 python scripts/run_batch.py configs/appendix_qwen_batch.json --backend llm \
   --jobs 10 --output-root results/batches/appendix-qwen3-8b-easy --execute
+# likewise appendix_qwen_medium_batch.json -> appendix-qwen3-8b-medium and
+# appendix_qwen_hard_batch.json -> appendix-qwen3-8b-hard
 ```
 
 Terminate the instance and delete its volume afterwards.

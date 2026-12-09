@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Write the batch manifest for the appendix small-model run.
 
-The appendix reruns the easy tier of the suite matrix (clean, paired recovery,
+The appendix reruns one tier of the suite matrix (clean, paired recovery,
 oracle and LLM verification runs) once with Qwen3-8B served by vLLM on our own
-EC2 instance, reached through an SSH tunnel. The runs are taken from the suite
+EC2 instance, reached through an SSH tunnel. Each tier is its own batch so the
+runs fit the course's daily AWS spending limit. The runs are taken from the suite
 manifest unchanged, so the appendix uses the same maps, faults and defaults;
 only the endpoint, model, repetitions and request timeout differ.
 """
@@ -17,24 +18,29 @@ from pathlib import Path
 from build_suite_batch import REPO_ROOT, build_manifest
 
 
-OUTPUT = REPO_ROOT / "configs" / "appendix_qwen_batch.json"
-TIER = "easy"
+TIERS = ("easy", "medium", "hard")
 MODEL = "Qwen/Qwen3-8B-FP8"
 
 
-def build_appendix_manifest() -> dict:
+def output_path(tier: str) -> Path:
+    # The easy batch ran first under the unsuffixed name; keep it.
+    suffix = "" if tier == "easy" else f"_{tier}"
+    return REPO_ROOT / "configs" / f"appendix_qwen{suffix}_batch.json"
+
+
+def build_appendix_manifest(tier: str = "easy") -> dict:
     suite = build_manifest()
-    prefix = f"maps/suite/{TIER}/"
+    prefix = f"maps/suite/{tier}/"
     runs = [run for run in suite["runs"] if run["map"].startswith(prefix)]
     defaults = dict(suite["defaults"])
     # Thinking on one A10G streams far slower than the hosted models; a plan
     # can take several minutes, so the 180 s transport timeout would cut it.
     defaults["request_timeout"] = 900
     return {
-        "name": "recovery-suite-v1-appendix-qwen3-8b-easy",
+        "name": f"recovery-suite-v1-appendix-qwen3-8b-{tier}",
         "order_seed": suite["order_seed"],
         "description": (
-            "Appendix small-model check: the easy tier of recovery-suite-v1 "
+            f"Appendix small-model check: the {tier} tier of recovery-suite-v1 "
             f"({len(runs)} runs) with {MODEL} served by vLLM on one A10G, "
             "thinking on, one repetition. Maps, faults and other defaults are "
             "the suite's."
@@ -50,14 +56,17 @@ def build_appendix_manifest() -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--tier", choices=TIERS, default="easy")
+    parser.add_argument("--output", type=Path)
     parser.add_argument(
         "--check",
         action="store_true",
         help="exit with status 1 if the manifest on disk is out of date",
     )
     args = parser.parse_args()
-    text = json.dumps(build_appendix_manifest(), indent=2) + "\n"
+    if args.output is None:
+        args.output = output_path(args.tier)
+    text = json.dumps(build_appendix_manifest(args.tier), indent=2) + "\n"
     if args.check:
         current = args.output.read_text() if args.output.exists() else ""
         if current != text:

@@ -1,0 +1,205 @@
+{
+  "name": "recovery-suite-v1-appendix-qwen3-8b-medium",
+  "order_seed": 291,
+  "description": "Appendix small-model check: the medium tier of recovery-suite-v1 (32 runs) with Qwen/Qwen3-8B-FP8 served by vLLM on one A10G, thinking on, one repetition. Maps, faults and other defaults are the suite's.",
+  "expected_endpoint_host": "127.0.0.1",
+  "expected_models": [
+    "Qwen/Qwen3-8B-FP8"
+  ],
+  "expected_reasoning_effort": "low",
+  "repetitions": 1,
+  "defaults": {
+    "planning_granularity": "chunk",
+    "chunk_size": 3,
+    "observation_radius": 3,
+    "request_timeout": 900,
+    "detection_trigger": "after-fault-linked-harm",
+    "dependency_method": "structured",
+    "paired_recovery_methods": true
+  },
+  "runs": [
+    {
+      "id": "medium01_three_lane_detours-clean",
+      "map": "maps/suite/medium/medium01_three_lane_detours.json",
+      "mode": "clean"
+    },
+    {
+      "id": "medium01_three_lane_detours-recover-f-ice-stage-1-offset",
+      "map": "maps/suite/medium/medium01_three_lane_detours.json",
+      "mode": "selective-recovery",
+      "fault": "f-ice-stage-1-offset"
+    },
+    {
+      "id": "medium01_three_lane_detours-recover-f-ice-stage-1-drop-once",
+      "map": "maps/suite/medium/medium01_three_lane_detours.json",
+      "mode": "selective-recovery",
+      "fault": "f-ice-stage-1-drop-once"
+    },
+    {
+      "id": "medium02_corner_swap-clean",
+      "map": "maps/suite/medium/medium02_corner_swap.json",
+      "mode": "clean"
+    },
+    {
+      "id": "medium02_corner_swap-recover-a-fire-stage-1-decoy",
+      "map": "maps/suite/medium/medium02_corner_swap.json",
+      "mode": "selective-recovery",
+      "fault": "a-fire-stage-1-decoy"
+    },
+    {
+      "id": "medium02_corner_swap-recover-f-fire-sensor-misread",
+      "map": "maps/suite/medium/medium02_corner_swap.json",
+      "mode": "selective-recovery",
+      "fault": "f-fire-sensor-misread"
+    },
+    {
+      "id": "medium03_zigzag_exchange-clean",
+      "map": "maps/suite/medium/medium03_zigzag_exchange.json",
+      "mode": "clean"
+    },
+    {
+      "id": "medium03_zigzag_exchange-recover-a-fire-stage-1-decoy",
+      "map": "maps/suite/medium/medium03_zigzag_exchange.json",
+      "mode": "selective-recovery",
+      "fault": "a-fire-stage-1-decoy"
+    },
+    {
+      "id": "medium03_zigzag_exchange-recover-f-ice-sensor-misread",
+      "map": "maps/suite/medium/medium03_zigzag_exchange.json",
+      "mode": "selective-recovery",
+      "fault": "f-ice-sensor-misread"
+    },
+    {
+      "id": "medium04_pocket_crossing-clean",
+      "map": "maps/suite/medium/medium04_pocket_crossing.json",
+      "mode": "clean"
+    },
+    {
+      "id": "medium04_pocket_crossing-recover-f-ice-sword-1-offset",
+      "map": "maps/suite/medium/medium04_pocket_crossing.json",
+      "mode": "selective-recovery",
+      "fault": "f-ice-sword-1-offset"
+    },
+    {
+      "id": "medium04_pocket_crossing-recover-f-fire-sword-1-drop-once",
+      "map": "maps/suite/medium/medium04_pocket_crossing.json",
+      "mode": "selective-recovery",
+      "fault": "f-fire-sword-1-drop-once"
+    },
+    {
+      "id": "medium05_shared_start_split-clean",
+      "map": "maps/suite/medium/medium05_shared_start_split.json",
+      "mode": "clean"
+    },
+    {
+      "id": "medium05_shared_start_split-recover-a-fire-sword-1-monster-decoy",
+      "map": "maps/suite/medium/medium05_shared_start_split.json",
+      "mode": "selective-recovery",
+      "fault": "a-fire-sword-1-monster-decoy"
+    },
+    {
+      "id": "medium05_shared_start_split-recover-f-p1-plan-redirect",
+      "map": "maps/suite/medium/medium05_shared_start_split.json",
+      "mode": "selective-recovery",
+      "fault": "f-p1-plan-redirect"
+    },
+    {
+      "id": "medium06_mixed_crossroads-clean",
+      "map": "maps/suite/medium/medium06_mixed_crossroads.json",
+      "mode": "clean"
+    },
+    {
+      "id": "medium06_mixed_crossroads-recover-a-ice-trap-decoy",
+      "map": "maps/suite/medium/medium06_mixed_crossroads.json",
+      "mode": "selective-recovery",
+      "fault": "a-ice-trap-decoy"
+    },
+    {
+      "id": "medium06_mixed_crossroads-recover-f-p2-plan-redirect",
+      "map": "maps/suite/medium/medium06_mixed_crossroads.json",
+      "mode": "selective-recovery",
+      "fault": "f-p2-plan-redirect"
+    },
+    {
+      "id": "medium07_gated_rooms-clean",
+      "map": "maps/suite/medium/medium07_gated_rooms.json",
+      "mode": "clean"
+    },
+    {
+      "id": "medium07_gated_rooms-recover-a-ice-sword-monster-decoy",
+      "map": "maps/suite/medium/medium07_gated_rooms.json",
+      "mode": "selective-recovery",
+      "fault": "a-ice-sword-monster-decoy"
+    },
+    {
+      "id": "medium08_twin_ladders-clean",
+      "map": "maps/suite/medium/medium08_twin_ladders.json",
+      "mode": "clean"
+    },
+    {
+      "id": "medium08_twin_ladders-recover-a-fire-sword-monster-decoy",
+      "map": "maps/suite/medium/medium08_twin_ladders.json",
+      "mode": "selective-recovery",
+      "fault": "a-fire-sword-monster-decoy"
+    },
+    {
+      "id": "medium09_drifting_lane-clean",
+      "map": "maps/suite/medium/medium09_drifting_lane.json",
+      "mode": "clean"
+    },
+    {
+      "id": "medium09_drifting_lane-recover-f-fire-drift-stale",
+      "map": "maps/suite/medium/medium09_drifting_lane.json",
+      "mode": "selective-recovery",
+      "fault": "f-fire-drift-stale"
+    },
+    {
+      "id": "medium01_three_lane_detours-always-verify-f-ice-stage-1-drop-once",
+      "map": "maps/suite/medium/medium01_three_lane_detours.json",
+      "mode": "always-verify",
+      "fault": "f-ice-stage-1-drop-once"
+    },
+    {
+      "id": "medium02_corner_swap-always-verify-a-fire-stage-1-decoy",
+      "map": "maps/suite/medium/medium02_corner_swap.json",
+      "mode": "always-verify",
+      "fault": "a-fire-stage-1-decoy"
+    },
+    {
+      "id": "medium03_zigzag_exchange-always-verify-f-ice-sensor-misread",
+      "map": "maps/suite/medium/medium03_zigzag_exchange.json",
+      "mode": "always-verify",
+      "fault": "f-ice-sensor-misread"
+    },
+    {
+      "id": "medium05_shared_start_split-always-verify-a-fire-sword-1-monster-decoy",
+      "map": "maps/suite/medium/medium05_shared_start_split.json",
+      "mode": "always-verify",
+      "fault": "a-fire-sword-1-monster-decoy"
+    },
+    {
+      "id": "medium01_three_lane_detours-llm-verify-f-ice-stage-1-drop-once",
+      "map": "maps/suite/medium/medium01_three_lane_detours.json",
+      "mode": "llm-verify",
+      "fault": "f-ice-stage-1-drop-once"
+    },
+    {
+      "id": "medium02_corner_swap-llm-verify-a-fire-stage-1-decoy",
+      "map": "maps/suite/medium/medium02_corner_swap.json",
+      "mode": "llm-verify",
+      "fault": "a-fire-stage-1-decoy"
+    },
+    {
+      "id": "medium03_zigzag_exchange-llm-verify-f-ice-sensor-misread",
+      "map": "maps/suite/medium/medium03_zigzag_exchange.json",
+      "mode": "llm-verify",
+      "fault": "f-ice-sensor-misread"
+    },
+    {
+      "id": "medium05_shared_start_split-llm-verify-a-fire-sword-1-monster-decoy",
+      "map": "maps/suite/medium/medium05_shared_start_split.json",
+      "mode": "llm-verify",
+      "fault": "a-fire-sword-1-monster-decoy"
+    }
+  ]
+}

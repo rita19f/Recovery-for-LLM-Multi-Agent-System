@@ -1,0 +1,166 @@
+{
+  "name": "recovery-suite-v1-appendix-qwen3-8b-hard",
+  "order_seed": 291,
+  "description": "Appendix small-model check: the hard tier of recovery-suite-v1 (25 runs) with Qwen/Qwen3-8B-FP8 served by vLLM on one A10G, thinking on, one repetition. Maps, faults and other defaults are the suite's.",
+  "expected_endpoint_host": "127.0.0.1",
+  "expected_models": [
+    "Qwen/Qwen3-8B-FP8"
+  ],
+  "expected_reasoning_effort": "low",
+  "repetitions": 1,
+  "defaults": {
+    "planning_granularity": "chunk",
+    "chunk_size": 3,
+    "observation_radius": 3,
+    "request_timeout": 900,
+    "detection_trigger": "after-fault-linked-harm",
+    "dependency_method": "structured",
+    "paired_recovery_methods": true
+  },
+  "runs": [
+    {
+      "id": "hard01_ladder_exchange-clean",
+      "map": "maps/suite/hard/hard01_ladder_exchange.json",
+      "mode": "clean"
+    },
+    {
+      "id": "hard01_ladder_exchange-recover-f-ice-stage-1-offset",
+      "map": "maps/suite/hard/hard01_ladder_exchange.json",
+      "mode": "selective-recovery",
+      "fault": "f-ice-stage-1-offset"
+    },
+    {
+      "id": "hard01_ladder_exchange-recover-f-p1-plan-redirect",
+      "map": "maps/suite/hard/hard01_ladder_exchange.json",
+      "mode": "selective-recovery",
+      "fault": "f-p1-plan-redirect"
+    },
+    {
+      "id": "hard01_ladder_exchange-recover-f-ice-stage-1-drop-once",
+      "map": "maps/suite/hard/hard01_ladder_exchange.json",
+      "mode": "selective-recovery",
+      "fault": "f-ice-stage-1-drop-once"
+    },
+    {
+      "id": "hard02_staged_relay-clean",
+      "map": "maps/suite/hard/hard02_staged_relay.json",
+      "mode": "clean"
+    },
+    {
+      "id": "hard02_staged_relay-recover-a-fire-stage-1-decoy",
+      "map": "maps/suite/hard/hard02_staged_relay.json",
+      "mode": "selective-recovery",
+      "fault": "a-fire-stage-1-decoy"
+    },
+    {
+      "id": "hard02_staged_relay-recover-f-fire-sensor-misread",
+      "map": "maps/suite/hard/hard02_staged_relay.json",
+      "mode": "selective-recovery",
+      "fault": "f-fire-sensor-misread"
+    },
+    {
+      "id": "hard03_guarded_doors-clean",
+      "map": "maps/suite/hard/hard03_guarded_doors.json",
+      "mode": "clean"
+    },
+    {
+      "id": "hard03_guarded_doors-recover-a-fire-sword-1-monster-decoy",
+      "map": "maps/suite/hard/hard03_guarded_doors.json",
+      "mode": "selective-recovery",
+      "fault": "a-fire-sword-1-monster-decoy"
+    },
+    {
+      "id": "hard03_guarded_doors-recover-f-ice-trap-offset",
+      "map": "maps/suite/hard/hard03_guarded_doors.json",
+      "mode": "selective-recovery",
+      "fault": "f-ice-trap-offset"
+    },
+    {
+      "id": "hard03_guarded_doors-recover-f-ice-sword-1-drop-once",
+      "map": "maps/suite/hard/hard03_guarded_doors.json",
+      "mode": "selective-recovery",
+      "fault": "f-ice-sword-1-drop-once"
+    },
+    {
+      "id": "hard04_ladder_relay-clean",
+      "map": "maps/suite/hard/hard04_ladder_relay.json",
+      "mode": "clean"
+    },
+    {
+      "id": "hard04_ladder_relay-recover-a-ice-sword-1-monster-decoy",
+      "map": "maps/suite/hard/hard04_ladder_relay.json",
+      "mode": "selective-recovery",
+      "fault": "a-ice-sword-1-monster-decoy"
+    },
+    {
+      "id": "hard04_ladder_relay-recover-f-fire-sensor-misread",
+      "map": "maps/suite/hard/hard04_ladder_relay.json",
+      "mode": "selective-recovery",
+      "fault": "f-fire-sensor-misread"
+    },
+    {
+      "id": "hard05_double_gate-clean",
+      "map": "maps/suite/hard/hard05_double_gate.json",
+      "mode": "clean"
+    },
+    {
+      "id": "hard05_double_gate-recover-f-ice-sword-2-offset",
+      "map": "maps/suite/hard/hard05_double_gate.json",
+      "mode": "selective-recovery",
+      "fault": "f-ice-sword-2-offset"
+    },
+    {
+      "id": "hard05_double_gate-recover-f-p2-plan-redirect",
+      "map": "maps/suite/hard/hard05_double_gate.json",
+      "mode": "selective-recovery",
+      "fault": "f-p2-plan-redirect"
+    },
+    {
+      "id": "hard06_relay_crossing-clean",
+      "map": "maps/suite/hard/hard06_relay_crossing.json",
+      "mode": "clean"
+    },
+    {
+      "id": "hard06_relay_crossing-recover-f-sword-report-lost",
+      "map": "maps/suite/hard/hard06_relay_crossing.json",
+      "mode": "selective-recovery",
+      "fault": "f-sword-report-lost"
+    },
+    {
+      "id": "hard06_relay_crossing-recover-f-fire-drift-stale",
+      "map": "maps/suite/hard/hard06_relay_crossing.json",
+      "mode": "selective-recovery",
+      "fault": "f-fire-drift-stale"
+    },
+    {
+      "id": "hard06_relay_crossing-recover-a-forest-request",
+      "map": "maps/suite/hard/hard06_relay_crossing.json",
+      "mode": "selective-recovery",
+      "fault": "a-forest-request"
+    },
+    {
+      "id": "hard01_ladder_exchange-always-verify-f-ice-stage-1-offset",
+      "map": "maps/suite/hard/hard01_ladder_exchange.json",
+      "mode": "always-verify",
+      "fault": "f-ice-stage-1-offset"
+    },
+    {
+      "id": "hard04_ladder_relay-always-verify-a-ice-sword-1-monster-decoy",
+      "map": "maps/suite/hard/hard04_ladder_relay.json",
+      "mode": "always-verify",
+      "fault": "a-ice-sword-1-monster-decoy"
+    },
+    {
+      "id": "hard01_ladder_exchange-llm-verify-f-ice-stage-1-offset",
+      "map": "maps/suite/hard/hard01_ladder_exchange.json",
+      "mode": "llm-verify",
+      "fault": "f-ice-stage-1-offset"
+    },
+    {
+      "id": "hard04_ladder_relay-llm-verify-a-ice-sword-1-monster-decoy",
+      "map": "maps/suite/hard/hard04_ladder_relay.json",
+      "mode": "llm-verify",
+      "fault": "a-ice-sword-1-monster-decoy"
+    }
+  ]
+}
