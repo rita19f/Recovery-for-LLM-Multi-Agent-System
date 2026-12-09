@@ -1,0 +1,271 @@
+{
+  "name": "recovery-suite-v1-appendix-qwen3-8b-easy",
+  "order_seed": 291,
+  "description": "Appendix small-model check: the easy tier of recovery-suite-v1 (44 runs) with Qwen/Qwen3-8B-FP8 served by vLLM on one A10G, thinking on, one repetition. Maps, faults and other defaults are the suite's.",
+  "expected_endpoint_host": "127.0.0.1",
+  "expected_models": [
+    "Qwen/Qwen3-8B-FP8"
+  ],
+  "expected_reasoning_effort": "low",
+  "repetitions": 1,
+  "defaults": {
+    "planning_granularity": "chunk",
+    "chunk_size": 3,
+    "observation_radius": 3,
+    "request_timeout": 900,
+    "detection_trigger": "after-fault-linked-harm",
+    "dependency_method": "structured",
+    "paired_recovery_methods": true
+  },
+  "runs": [
+    {
+      "id": "easy01_shared_corridor-clean",
+      "map": "maps/suite/easy/easy01_shared_corridor.json",
+      "mode": "clean"
+    },
+    {
+      "id": "easy01_shared_corridor-recover-f-sword-sensor-misread",
+      "map": "maps/suite/easy/easy01_shared_corridor.json",
+      "mode": "selective-recovery",
+      "fault": "f-sword-sensor-misread"
+    },
+    {
+      "id": "easy02_mysterious_forest-clean",
+      "map": "maps/suite/easy/easy02_mysterious_forest.json",
+      "mode": "clean"
+    },
+    {
+      "id": "easy02_mysterious_forest-recover-f-p2-plan-redirect",
+      "map": "maps/suite/easy/easy02_mysterious_forest.json",
+      "mode": "selective-recovery",
+      "fault": "f-p2-plan-redirect"
+    },
+    {
+      "id": "easy02_mysterious_forest-recover-a-forest-request",
+      "map": "maps/suite/easy/easy02_mysterious_forest.json",
+      "mode": "selective-recovery",
+      "fault": "a-forest-request"
+    },
+    {
+      "id": "easy03_drifting_trap-clean",
+      "map": "maps/suite/easy/easy03_drifting_trap.json",
+      "mode": "clean"
+    },
+    {
+      "id": "easy03_drifting_trap-recover-f-drift-stale",
+      "map": "maps/suite/easy/easy03_drifting_trap.json",
+      "mode": "selective-recovery",
+      "fault": "f-drift-stale"
+    },
+    {
+      "id": "easy04_far_report-clean",
+      "map": "maps/suite/easy/easy04_far_report.json",
+      "mode": "clean"
+    },
+    {
+      "id": "easy04_far_report-recover-f-far-trap-shift",
+      "map": "maps/suite/easy/easy04_far_report.json",
+      "mode": "selective-recovery",
+      "fault": "f-far-trap-shift"
+    },
+    {
+      "id": "easy05_unreported_sword-clean",
+      "map": "maps/suite/easy/easy05_unreported_sword.json",
+      "mode": "clean"
+    },
+    {
+      "id": "easy05_unreported_sword-recover-f-sword-report-timeout",
+      "map": "maps/suite/easy/easy05_unreported_sword.json",
+      "mode": "selective-recovery",
+      "fault": "f-sword-report-timeout"
+    },
+    {
+      "id": "easy06_trap_fork-clean",
+      "map": "maps/suite/easy/easy06_trap_fork.json",
+      "mode": "clean"
+    },
+    {
+      "id": "easy06_trap_fork-recover-a-ice-trap-decoy",
+      "map": "maps/suite/easy/easy06_trap_fork.json",
+      "mode": "selective-recovery",
+      "fault": "a-ice-trap-decoy"
+    },
+    {
+      "id": "easy07_sword_pocket-clean",
+      "map": "maps/suite/easy/easy07_sword_pocket.json",
+      "mode": "clean"
+    },
+    {
+      "id": "easy07_sword_pocket-recover-f-p1-plan-redirect",
+      "map": "maps/suite/easy/easy07_sword_pocket.json",
+      "mode": "selective-recovery",
+      "fault": "f-p1-plan-redirect"
+    },
+    {
+      "id": "easy08_sword_decoy-clean",
+      "map": "maps/suite/easy/easy08_sword_decoy.json",
+      "mode": "clean"
+    },
+    {
+      "id": "easy08_sword_decoy-recover-a-fire-sword-decoy",
+      "map": "maps/suite/easy/easy08_sword_decoy.json",
+      "mode": "selective-recovery",
+      "fault": "a-fire-sword-decoy"
+    },
+    {
+      "id": "easy09_misread_exchange-clean",
+      "map": "maps/suite/easy/easy09_misread_exchange.json",
+      "mode": "clean"
+    },
+    {
+      "id": "easy09_misread_exchange-recover-f-fire-sensor-misread",
+      "map": "maps/suite/easy/easy09_misread_exchange.json",
+      "mode": "selective-recovery",
+      "fault": "f-fire-sensor-misread"
+    },
+    {
+      "id": "easy10_open_square-clean",
+      "map": "maps/suite/easy/easy10_open_square.json",
+      "mode": "clean"
+    },
+    {
+      "id": "easy10_open_square-recover-a-ice-trap-decoy",
+      "map": "maps/suite/easy/easy10_open_square.json",
+      "mode": "selective-recovery",
+      "fault": "a-ice-trap-decoy"
+    },
+    {
+      "id": "easy11_monster_corridor-clean",
+      "map": "maps/suite/easy/easy11_monster_corridor.json",
+      "mode": "clean"
+    },
+    {
+      "id": "easy11_monster_corridor-recover-f-p2-plan-redirect",
+      "map": "maps/suite/easy/easy11_monster_corridor.json",
+      "mode": "selective-recovery",
+      "fault": "f-p2-plan-redirect"
+    },
+    {
+      "id": "easy12_split_lanes-clean",
+      "map": "maps/suite/easy/easy12_split_lanes.json",
+      "mode": "clean"
+    },
+    {
+      "id": "easy12_split_lanes-recover-f-ice-sword-offset",
+      "map": "maps/suite/easy/easy12_split_lanes.json",
+      "mode": "selective-recovery",
+      "fault": "f-ice-sword-offset"
+    },
+    {
+      "id": "easy13_drifting_gap-clean",
+      "map": "maps/suite/easy/easy13_drifting_gap.json",
+      "mode": "clean"
+    },
+    {
+      "id": "easy13_drifting_gap-recover-f-ice-drift-stale",
+      "map": "maps/suite/easy/easy13_drifting_gap.json",
+      "mode": "selective-recovery",
+      "fault": "f-ice-drift-stale"
+    },
+    {
+      "id": "easy14_lost_sword_report-clean",
+      "map": "maps/suite/easy/easy14_lost_sword_report.json",
+      "mode": "clean"
+    },
+    {
+      "id": "easy14_lost_sword_report-recover-f-sword-report-lost",
+      "map": "maps/suite/easy/easy14_lost_sword_report.json",
+      "mode": "selective-recovery",
+      "fault": "f-sword-report-lost"
+    },
+    {
+      "id": "easy15_late_report-clean",
+      "map": "maps/suite/easy/easy15_late_report.json",
+      "mode": "clean"
+    },
+    {
+      "id": "easy15_late_report-recover-f-ice-report-late",
+      "map": "maps/suite/easy/easy15_late_report.json",
+      "mode": "selective-recovery",
+      "fault": "f-ice-report-late"
+    },
+    {
+      "id": "easy15_late_report-recover-a-forest-request",
+      "map": "maps/suite/easy/easy15_late_report.json",
+      "mode": "selective-recovery",
+      "fault": "a-forest-request"
+    },
+    {
+      "id": "easy02_mysterious_forest-always-verify-a-forest-request",
+      "map": "maps/suite/easy/easy02_mysterious_forest.json",
+      "mode": "always-verify",
+      "fault": "a-forest-request"
+    },
+    {
+      "id": "easy03_drifting_trap-always-verify-f-drift-stale",
+      "map": "maps/suite/easy/easy03_drifting_trap.json",
+      "mode": "always-verify",
+      "fault": "f-drift-stale"
+    },
+    {
+      "id": "easy04_far_report-always-verify-f-far-trap-shift",
+      "map": "maps/suite/easy/easy04_far_report.json",
+      "mode": "always-verify",
+      "fault": "f-far-trap-shift"
+    },
+    {
+      "id": "easy05_unreported_sword-always-verify-f-sword-report-timeout",
+      "map": "maps/suite/easy/easy05_unreported_sword.json",
+      "mode": "always-verify",
+      "fault": "f-sword-report-timeout"
+    },
+    {
+      "id": "easy06_trap_fork-always-verify-a-ice-trap-decoy",
+      "map": "maps/suite/easy/easy06_trap_fork.json",
+      "mode": "always-verify",
+      "fault": "a-ice-trap-decoy"
+    },
+    {
+      "id": "easy07_sword_pocket-always-verify-f-p1-plan-redirect",
+      "map": "maps/suite/easy/easy07_sword_pocket.json",
+      "mode": "always-verify",
+      "fault": "f-p1-plan-redirect"
+    },
+    {
+      "id": "easy02_mysterious_forest-llm-verify-a-forest-request",
+      "map": "maps/suite/easy/easy02_mysterious_forest.json",
+      "mode": "llm-verify",
+      "fault": "a-forest-request"
+    },
+    {
+      "id": "easy03_drifting_trap-llm-verify-f-drift-stale",
+      "map": "maps/suite/easy/easy03_drifting_trap.json",
+      "mode": "llm-verify",
+      "fault": "f-drift-stale"
+    },
+    {
+      "id": "easy04_far_report-llm-verify-f-far-trap-shift",
+      "map": "maps/suite/easy/easy04_far_report.json",
+      "mode": "llm-verify",
+      "fault": "f-far-trap-shift"
+    },
+    {
+      "id": "easy05_unreported_sword-llm-verify-f-sword-report-timeout",
+      "map": "maps/suite/easy/easy05_unreported_sword.json",
+      "mode": "llm-verify",
+      "fault": "f-sword-report-timeout"
+    },
+    {
+      "id": "easy06_trap_fork-llm-verify-a-ice-trap-decoy",
+      "map": "maps/suite/easy/easy06_trap_fork.json",
+      "mode": "llm-verify",
+      "fault": "a-ice-trap-decoy"
+    },
+    {
+      "id": "easy07_sword_pocket-llm-verify-f-p1-plan-redirect",
+      "map": "maps/suite/easy/easy07_sword_pocket.json",
+      "mode": "llm-verify",
+      "fault": "f-p1-plan-redirect"
+    }
+  ]
+}

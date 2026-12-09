@@ -4110,7 +4110,25 @@ class LLMBackend(Backend):
             payload["temperature"] = 0
 
         is_tritonai = hostname == "tritonai-api.ucsd.edu"
+        # Appendix only: a Qwen3 model served by our own vLLM endpoint. Qwen3
+        # has no effort levels, so "none" turns thinking off through the chat
+        # template and any other effort turns it on. Qwen warns that greedy
+        # decoding makes thinking mode repeat itself, so these requests leave
+        # sampling to the model's generation_config instead of temperature 0.
+        is_self_hosted_qwen3 = (
+            not is_tritonai
+            and hostname
+            not in {"api.openai.com", "api.together.ai", "api.together.xyz"}
+            and self.model.lower().startswith("qwen/qwen3")
+        )
+        qwen3_thinking = False
         effective_reasoning_effort: str | None = None
+        if is_self_hosted_qwen3:
+            qwen3_thinking = self.reasoning_effort != "none"
+            effective_reasoning_effort = self.reasoning_effort
+            payload.pop("temperature", None)
+            payload["chat_template_kwargs"] = {"enable_thinking": qwen3_thinking}
+            payload["response_format"] = {"type": "json_object"}
         if is_tritonai:
             # TritonAI's hosted-vLLM routes accept reasoning_effort and
             # response_format.  Reasoning models (GLM-5.3, DeepSeek-4.1-flash)
@@ -4139,8 +4157,12 @@ class LLMBackend(Backend):
             and effective_reasoning_effort != "none"
             and kind not in {"communicate", "verify"}
         )
+        # Qwen3's visible thinking precedes every kind of answer, so every kind
+        # gets the reasoning-plan limits; a cap only matters when hit.
         token_limits = (
-            (1200, 2400)
+            (8192, 16384)
+            if qwen3_thinking
+            else (1200, 2400)
             if not reasoning_plan
             else (4096, 8192)
             if self.model == "api-glm-5.3"

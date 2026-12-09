@@ -2888,6 +2888,64 @@ class RecoveryHarnessTest(unittest.TestCase):
         self.assertEqual(backend.call_records[0]["max_tokens"], 4096)
         self.assertEqual(backend.call_records[0]["reasoning_effort"], "low")
 
+    def _self_hosted_qwen3_payload(self, reasoning_effort: str) -> tuple[dict, LLMBackend]:
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps(
+                    {
+                        "choices": [
+                            {
+                                "message": {
+                                    "content": json.dumps(
+                                        {"message_facts": [], "note": "ok"}
+                                    ),
+                                    "reasoning_content": "think",
+                                },
+                                "finish_reason": "stop",
+                            }
+                        ],
+                        "usage": {},
+                    }
+                ).encode()
+
+        backend = LLMBackend(
+            url="http://127.0.0.1:8000/v1/chat/completions",
+            key="test-key",
+            model="Qwen/Qwen3-8B-FP8",
+            reasoning_effort=reasoning_effort,
+        )
+        with patch(
+            "recovery_harness.urllib.request.urlopen", return_value=FakeResponse()
+        ) as mocked:
+            backend._chat(
+                kind="communicate",
+                agent="P1",
+                phase="test",
+                messages=[{"role": "system", "content": "return JSON"}],
+            )
+        return json.loads(mocked.call_args.args[0].data), backend
+
+    def test_self_hosted_qwen3_thinking_uses_template_switch_and_large_limit(self) -> None:
+        payload, backend = self._self_hosted_qwen3_payload("low")
+        self.assertEqual(payload["chat_template_kwargs"], {"enable_thinking": True})
+        self.assertEqual(payload["response_format"], {"type": "json_object"})
+        self.assertNotIn("temperature", payload)
+        self.assertNotIn("reasoning_effort", payload)
+        self.assertEqual(payload["max_tokens"], 8192)
+        self.assertEqual(backend.call_records[0]["reasoning_effort"], "low")
+
+    def test_self_hosted_qwen3_without_thinking_keeps_generic_limit(self) -> None:
+        payload, _ = self._self_hosted_qwen3_payload("none")
+        self.assertEqual(payload["chat_template_kwargs"], {"enable_thinking": False})
+        self.assertEqual(payload["response_format"], {"type": "json_object"})
+        self.assertEqual(payload["max_tokens"], 1200)
+
     def test_triton_glm_honors_explicit_reasoning_effort(self) -> None:
         class FakeResponse:
             def __enter__(self):
