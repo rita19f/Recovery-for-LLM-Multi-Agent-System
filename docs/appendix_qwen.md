@@ -81,4 +81,7 @@ errors count as failures.
 - Thinking makes calls long: median 1,540 / 3,097 / 3,460 completion tokens
   per call by tier, and 68–139 s per call on the shared GPU.
 
+`scripts/plot_success_heatmap.py` draws these goal rates for all four models
+as heatmaps (`results/summaries/suite/success_heatmap.{pdf,png}`).
+
 Cost: about 10 GPU-hours on `g5.xlarge` (about $10 of course credit).
