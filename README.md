@@ -37,7 +37,7 @@ are on three or four maps each, so they are case studies rather than rates.
 | Clean | no fault |
 | No recovery | the faulty run continues to the end |
 | Full restart | reset the restorable state to the start and rerun the whole workflow |
-| Selective recovery | given the faulty artifact's id, roll back to the pre-fault checkpoint, discard its descendants under D1 (conservative) or D3 (structured) dependencies, and reuse plans that still validate |
+| Selective recovery | given the faulty artifact's id, roll back to the pre-fault checkpoint, discard its descendants under D1 (conservative; SR-C in the report) or D3 (structured; SR-S in the report) dependencies, and reuse plans that still validate |
 | Oracle verify | check every message against the trusted source facts (upper bound) |
 | LLM verify | an extra LLM call checks every message |
 
@@ -113,6 +113,7 @@ python scripts/aggregate_results.py results/batches/suite-glm-v1/batch-summary.j
   --output results/summaries/suite/glm
 python scripts/plot_recovery_savings.py results/summaries/suite/glm
 python scripts/analyze_suite.py   # three-model tables in results/analysis/
+python scripts/plot_propagation.py # report propagation heatmap
 ```
 
 If the batch stops, stop any leftover process and resume with
