@@ -82,8 +82,8 @@ set -a; source .env; set +a
 own key (`TRITONAI_API_KEY`, `TOGETHER_API_KEY`, `OPENAI_API_KEY`). Set
 `LLM_MODEL` and `LLM_REASONING_EFFORT`. Other OpenAI-compatible endpoints use
 `LLM_CHAT_COMPLETIONS_URL` and `LLM_API_KEY`. The formal suite ran on
-TritonAI with effort `low`, once with `api-glm-5.3-flash` and once with
-`api-deepseek-4.1-flash`.
+TritonAI with effort `low` with `api-glm-5.3-flash`, `api-deepseek-4.1-flash`,
+and `api-muse-glimmer-30b`.
 
 ## Usage
 
@@ -132,19 +132,21 @@ http://127.0.0.1:8765.
   `results/summaries/phase1/`, sanitized raw records in `results/logs/phase1/`.
   They predate the current recovery semantics and are not merged with suite
   results.
-- Suite (Phase 2): 303 runs per model; tables and plots in
-  `results/summaries/suite/<model>/`. GLM ran at commit `9b91a28` (289 runs
-  completed, 14 stopped on invalid plans) and DeepSeek at `d25da6f` (303
-  completed); the experiment code is the same at both commits. Numbers below
-  are GLM / DeepSeek.
-  - Primary faults: without recovery 7% / 4% of runs end safely. Safe recovery
-    is 82% / 84% for full restart, 81% / 86% for D3 (difference −1 / +1 points,
-    95% CI within ±6) with 23% / 22% fewer LLM calls, and 78% / 88% for D1.
-  - Secondary faults: no consistent winner; D3 minus full restart is +23 points
-    for GLM and −10 for DeepSeek.
-  - Harmless control and probe faults: restarting throws away good progress
-    (full restart 67–92%, D1/D3 92–100%).
-  - Verification: LLM verify and the oracle check made the same decision on
-    every run. They stop corrupted messages but not dropped ones.
-  - Two faults never fired in 3 / 5 runs because the model did not send the
-    targeted message (`medium06 … ice-trap-decoy`, `medium09 … fire-drift-stale`).
+- Suite (Phase 2): 303 runs per model, run at commits `9b91a28` (GLM),
+  `d25da6f` (DeepSeek) and `ce91eed` (Muse) with the same experiment code.
+  Tables and plots in `results/summaries/suite/<model>/`.
+
+  | | GLM | DeepSeek | Muse |
+  |---|---|---|---|
+  | Clean success | 90% | 88% | 78% |
+  | Primary fault, no recovery, safe | 7% | 4% | 1% |
+  | Safe recovery, primary: full restart / D1 / D3 | 82 / 78 / 81% | 84 / 88 / 86% | 79 / 76 / 76% |
+  | Safe recovery, secondary: full restart / D1 / D3 | 47 / 57 / 67% | 77 / 73 / 67% | 53 / 30 / 43% |
+  | D3 LLM calls vs full restart (primary) | −23% | −22% | −23% |
+  | Detectable faults, safe: LLM verify / oracle | 96 / 78% | 89 / 93% | 81 / 81% |
+
+  On primary faults D3 stays within 4 points of full restart (no difference is
+  significant) with about 23% fewer calls; secondary faults have no consistent
+  winner. LLM verify made the same decision as the oracle on every run.
+  Limitations: 14 / 0 / 2 runs stopped on model errors, two faults never fired
+  in 3 / 5 / 6 runs, and Muse's hidden reasoning is not in its token counts.
