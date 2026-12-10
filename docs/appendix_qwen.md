@@ -79,10 +79,13 @@ errors count as failures.
   to work with. Model errors are mostly plans still invalid after two repairs
   (walls, off-grid moves, unknown dependency IDs) and messages over the fact
   limit.
-- Thinking makes calls long: median 1,540 / 3,097 / 3,460 completion tokens
-  per call by tier, and 68–139 s per call on the shared GPU.
+- Thinking makes calls long: over all recorded calls, the median call
+  produces 1,375 / 2,639 / 3,166 completion tokens and takes 66 / 112 / 118 s
+  by tier on the shared GPU.
 
-`scripts/plot_success_heatmap.py` draws these goal rates for all four models
-as heatmaps (`results/summaries/suite/success_heatmap.{pdf,png}`).
+`scripts/plot_success_heatmap.py` draws goal rates by tier for all four models
+as heatmaps: clean, and primary faults under no recovery, full restart and D3
+(labelled SR-S, as in the report;
+`results/summaries/suite/success_heatmap.{pdf,png}`).
 
 Cost: about 10 GPU-hours on `g5.xlarge` (about $10 of course credit).

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Plot the goal-reached rate of each model by map tier as heatmaps: one panel
-for the clean task, one for primary faults without recovery and one for
-primary faults with D3 recovery.
+for the clean task and, for primary faults, one each for no recovery, full
+restart (FR) and structured selective recovery (SR-S, D3 in the code).
 
 Reads method_summary.csv from aggregate_results.py for each model. Rates count
 every planned run, so a run that stopped on a model error counts as a failure.
@@ -30,9 +30,10 @@ MODELS = (
 )
 TIERS = (("easy", "Easy"), ("medium", "Medium"), ("hard", "Hard"))
 PANELS = (
-    ("No fault", "", "clean"),
-    ("Primary fault, no recovery", "primary", "no_recovery"),
-    ("Primary fault, D3 recovery", "primary", "selective_structured"),
+    ("Clean", "", "clean"),
+    ("No recovery", "primary", "no_recovery"),
+    ("FR", "primary", "full_restart"),
+    ("SR-S", "primary", "selective_structured"),
 )
 # Sequential blue ramp (steps 100-700) of the validated reference palette.
 BLUES = (
@@ -81,7 +82,7 @@ def main() -> int:
     rates = {key: read_rates(args.suite_dir / key) for key, _ in MODELS}
     cmap = LinearSegmentedColormap.from_list("blues", BLUES)
 
-    fig, axes = plt.subplots(1, len(PANELS), figsize=(6.2, 2.5), dpi=200)
+    fig, axes = plt.subplots(1, len(PANELS), figsize=(7.0, 2.3), dpi=200)
     for index, (ax, (title, role, method)) in enumerate(zip(axes, PANELS)):
         for row, (key, _) in enumerate(MODELS):
             y = row + ROW_OFFSET.get(key, 0.0)
@@ -104,7 +105,7 @@ def main() -> int:
                 ax.text(
                     col + 0.5,
                     y + 0.5,
-                    f"{100 * value:.0f}%",
+                    f"{100 * value:.0f}",
                     ha="center",
                     va="center",
                     fontsize=7.5,
@@ -118,19 +119,11 @@ def main() -> int:
         ax.set_yticks([r + 0.5 + ROW_OFFSET.get(key, 0.0) for r, (key, _) in enumerate(MODELS)])
         ax.set_yticklabels([label for _, label in MODELS] if index == 0 else [])
         ax.tick_params(length=0, labelsize=8, colors=SECONDARY_INK, pad=2)
-        ax.set_title(title, fontsize=8.5, color=INK, pad=16)
+        ax.set_title(title, fontsize=8.5, color=INK, pad=16, fontweight="bold")
         for spine in ax.spines.values():
             spine.set_visible(False)
 
-    fig.text(
-        0.5,
-        0.02,
-        "Goal-reached rate; model errors count as failures.",
-        ha="center",
-        fontsize=7.5,
-        color=SECONDARY_INK,
-    )
-    fig.subplots_adjust(left=0.17, right=0.99, top=0.80, bottom=0.08, wspace=0.12)
+    fig.subplots_adjust(left=0.13, right=0.99, top=0.82, bottom=0.02, wspace=0.10)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     for suffix in (".pdf", ".png"):
         fig.savefig(args.output.with_suffix(suffix), bbox_inches="tight")
