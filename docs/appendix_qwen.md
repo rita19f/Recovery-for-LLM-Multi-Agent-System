@@ -61,7 +61,8 @@ instance and delete its volume afterwards.
 
 ## Results
 
-Aggregates: `results/summaries/suite/qwen3-8b/` (all three batches). GLM and
+Aggregates: `results/summaries/suite/qwen3-8b/` (all three batches); raw
+records: `results/logs/appendix-qwen3-8b/` (sanitized archive). GLM and
 DeepSeek figures are from `results/summaries/suite/{glm,deepseek}/` (three
 repetitions). Goal rates for primary faults count every planned run, so model
 errors count as failures.
