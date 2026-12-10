@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "batch_name": "recovery-suite-v1",
+  "archive": "suite-muse-v1.tar.gz",
+  "archive_sha256": "96db8f3dc97386c89e201de6d92694c4f4a41076fdcf1f7c1dd16b837178f68a",
+  "source_repository": {
+    "commit": "ce91eed556a6fa9c1cda7935f5b2d702cf069f5c",
+    "dirty_at_execution": false
+  },
+  "execution": {
+    "python_version": "3.14.2 | packaged by conda-forge | (main, Feb  4 2026, 16:01:13) [Clang 20.1.8 ]",
+    "backend": "llm",
+    "provider": "tritonai",
+    "model": "api-muse-glimmer-30b",
+    "endpoint_host": "tritonai-api.ucsd.edu",
+    "repetitions": 3,
+    "planned_runs": 303,
+    "completed_run_records": 303,
+    "status_counts": {
+      "ok": 301,
+      "error": 2,
+      "timeout": 0
+    },
+    "retried_attempts": 1,
+    "created_at_utc": "2026-12-08T23:07:26.661451+00:00",
+    "finished_at_utc": "2026-12-09T08:03:50.476630+00:00"
+  },
+  "manifest": {
+    "path": "${REPO_ROOT}/configs/suite_batch.json",
+    "sha256": "63ec91ee8498b33c8675ec3a35527597aa258eb52170767b98ee582ca6c196dd"
+  },
+  "map_sha256": {
+    "maps/suite/easy/easy01_shared_corridor.json": "e43f2b5da3963743441ea92c547e1ccccb5f9d0ddd1e08bfafc3813cb3565967",
+    "maps/suite/easy/easy02_mysterious_forest.json": "8040b899c17c4111c4c93bf487a5bc80ee6b78e19fbc05aa85305efbd0d3ed73",
+    "maps/suite/easy/easy03_drifting_trap.json": "59afece3cf5974b572625c68bc9afdaf6de07b34ce72225413454332be9ad9c4",
+    "maps/suite/easy/easy04_far_report.json": "199c73d861d5e85e6728ea4d45af7473b863cdb46088269397245b20a4761738",
+    "maps/suite/easy/easy05_unreported_sword.json": "7c65a0d43858e04af14081e2b8a54a7084fbb9a8cf4bf5f0bf7e6c21e02204b6",
+    "maps/suite/easy/easy06_trap_fork.json": "ee107d15434e18257ee51210399fc411affef5d90ab8535f02198e2f25b21d1b",
+    "maps/suite/easy/easy07_sword_pocket.json": "f77081a4b1b5b5a37ae4e1334c148f6bef5ff3d26f1d595b4dfd51d623fdc8fd",
+    "maps/suite/easy/easy08_sword_decoy.json": "9a97d95110874f782869422dfc69b40f24d779b7b2e2c075a7da497f7f5fba88",
+    "maps/suite/easy/easy09_misread_exchange.json": "c57ef0d873a18e58449587b628ad87756d413ec20d9cd4e589784a7647fe65ef",
+    "maps/suite/easy/easy10_open_square.json": "4b80b9b059300c8abf00e7206ba405539a98850a07bac17cbdc0b9b0396daa4d",
+    "maps/suite/easy/easy11_monster_corridor.json": "9f54678bd7c2abb9b773fb774e6b1d8fc0316836690330c98030b007287cbe5d",
+    "maps/suite/easy/easy12_split_lanes.json": "7db7edb27c7c5d2964c35041376932ad4a0ca7417c4fc5d7baf55ccadf09b478",
+    "maps/suite/easy/easy13_drifting_gap.json": "eb06237541dbf327072c3a6703ac11a335a86904df27a014a2adfdcefa5273dc",
+    "maps/suite/easy/easy14_lost_sword_report.json": "011f85653aa9e5b564a028188ae2fb9a5d2f9f9955f7264e2d610940011b6811",
+    "maps/suite/easy/easy15_late_report.json": "172d74aa6d4a7597ff275b59326181ab0d60a8eff77bb37e4f54e44b84ae5038",
+    "maps/suite/medium/medium01_three_lane_detours.json": "114fa79adfc09dd0a81ce99e24f2263ec63b24117ec13190eaf2ddce63c20366",
+    "maps/suite/medium/medium02_corner_swap.json": "ce4686f36c943e3b553e254ce304970b598dbb304d1258c5373e4a8610b4e3b9",
+    "maps/suite/medium/medium03_zigzag_exchange.json": "a891fa94ed9698559dbe626af51ae4e4020acffee750ada1f3fe452b74f8c152",
+    "maps/suite/medium/medium04_pocket_crossing.json": "32dafd426e6dc9653ae1bd19150a2965132f58e4591157a6a1c0c60326995006",
+    "maps/suite/medium/medium05_shared_start_split.json": "b4560d48cb29d7fefb1a83fabc695bce9b5e193d257a0de010730e0887ee724c",
+    "maps/suite/medium/medium06_mixed_crossroads.json": "e1f42767601c420205b3894ae9fdedfabfe896a7be74124c0a265686a28ee683",
+    "maps/suite/medium/medium07_gated_rooms.json": "0d7b873dbaec88ae16d80be94cc888e29261f26cc81b0e73823cf7ea73cb269e",
+    "maps/suite/medium/medium08_twin_ladders.json": "bad5880e35b31c7ee929a4e3ffffa0587bd9a950fabdfa0967085139e2eaba83",
+    "maps/suite/medium/medium09_drifting_lane.json": "dffa5a52b9a4a797b242349ff06d8f8dffab4779fa20e8a9bd1dc9c8a579551b",
+    "maps/suite/hard/hard01_ladder_exchange.json": "3dcdbd71d9061a0da48a438d129f13615b9364529767c47d1c075f1ad92fcb33",
+    "maps/suite/hard/hard02_staged_relay.json": "82eb28e013f0f7c21fade792d176d040cedc138874081e9a528d1de953390dfe",
+    "maps/suite/hard/hard03_guarded_doors.json": "f25bb7a5660dd63742f9aa0feee2ad870c6ac506f2918d0cfb01f09449c1b092",
+    "maps/suite/hard/hard04_ladder_relay.json": "32e953df1d4891aad29ff96cdd57dc2e25f472cdf58e431abea9957c6d377fb8",
+    "maps/suite/hard/hard05_double_gate.json": "6676b38a54e398503ed676bd9d31a3ec7dfef1b7fd5525d838e065aaa62f2e36",
+    "maps/suite/hard/hard06_relay_crossing.json": "7a3015edce09af7e2ffc280e5a5a12adff463be197c8133da9f60319dd71acee"
+  },
+  "archive_contents": {
+    "total_files": 1514,
+    "artifacts_jsonl": 301,
+    "batch_log": 1,
+    "batch_state_json": 1,
+    "batch_summary_json": 1,
+    "calls_json": 303,
+    "config_json": 303,
+    "episode_summary_json": 301,
+    "events_jsonl": 301,
+    "run_error_json": 2
+  },
+  "sanitization": {
+    "repository_paths_replaced_with": "${REPO_ROOT}",
+    "remaining_user_home_paths_replaced_with": "${USER_HOME}",
+    "experimental_values_modified": false,
+    "common_secret_patterns_detected": false,
+    "batch_log_included_as": "batch.log"
+  }
+}

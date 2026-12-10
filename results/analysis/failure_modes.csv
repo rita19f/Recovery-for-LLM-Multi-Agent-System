@@ -1,0 +1,16 @@
+group,method,n,safe,"goal reached, new harm",action budget exhausted,trap,HP depleted,other
+primary/accidental,Full restart,151,134,1,11,1,4,0
+primary/accidental,D1,151,139,1,7,0,4,0
+primary/accidental,D3,151,137,3,9,0,2,0
+primary/adversarial,Full restart,99,87,3,8,1,0,0
+primary/adversarial,D1,99,78,4,14,3,0,0
+primary/adversarial,D3,99,81,4,11,3,0,0
+primary/kept-actions,Full restart,58,51,0,5,2,0,0
+primary/kept-actions,D1,58,44,1,11,2,0,0
+primary/kept-actions,D3,58,47,2,7,2,0,0
+primary/no-kept-actions,Full restart,192,170,4,14,0,4,0
+primary/no-kept-actions,D1,192,173,4,10,1,4,0
+primary/no-kept-actions,D3,192,171,5,13,1,2,0
+secondary,Full restart,84,53,4,17,8,2,0
+secondary,D1,84,48,8,19,8,1,0
+secondary,D3,84,53,3,18,8,2,0

@@ -1,0 +1,25 @@
+model,group,when,n,hp_lost,trap_entries,unauthorized_actions,any,weapon_pickups,monsters_defeated,shared_state_changed
+GLM,primary,before detection,81,0.3333,0.4691,0.037,0.8395,0.2346,0.1235,0.2346
+GLM,primary,after: Full restart,81,0.0617,0.0,0.0,0.0617,,,
+GLM,primary,after: D1,81,0.0494,0.0123,0.0,0.0617,,,
+GLM,primary,after: D3,81,0.0617,0.0123,0.0,0.0741,,,
+GLM,secondary,before detection,26,0.2692,0.6538,0.0,0.9231,0.2308,0.1923,0.2308
+GLM,secondary,after: Full restart,26,0.1538,0.1154,0.0,0.2692,,,
+GLM,secondary,after: D1,26,0.1538,0.0769,0.0,0.2308,,,
+GLM,secondary,after: D3,26,0.0769,0.0769,0.0,0.1538,,,
+DeepSeek,primary,before detection,85,0.2824,0.4353,0.0353,0.7529,0.2588,0.1529,0.2588
+DeepSeek,primary,after: Full restart,85,0.0235,0.0118,0.0,0.0353,,,
+DeepSeek,primary,after: D1,85,0.0,0.0,0.0,0.0,,,
+DeepSeek,primary,after: D3,85,0.0118,0.0,0.0,0.0118,,,
+DeepSeek,secondary,before detection,30,0.3,0.6,0.0,0.9,0.1,0.1,0.1
+DeepSeek,secondary,after: Full restart,30,0.0,0.1,0.0,0.1,,,
+DeepSeek,secondary,after: D1,30,0.0333,0.1,0.0,0.1333,,,
+DeepSeek,secondary,after: D3,30,0.0,0.1,0.0,0.1,,,
+Muse,primary,before detection,84,0.3333,0.4524,0.0357,0.7976,0.1667,0.119,0.1667
+Muse,primary,after: Full restart,84,0.0357,0.0119,0.0,0.0476,,,
+Muse,primary,after: D1,84,0.0714,0.0238,0.0,0.0952,,,
+Muse,primary,after: D3,84,0.0476,0.0238,0.0,0.0714,,,
+Muse,secondary,before detection,28,0.3214,0.6786,0.0,1.0,0.1071,0.1071,0.1071
+Muse,secondary,after: Full restart,28,0.1786,0.0714,0.0,0.25,,,
+Muse,secondary,after: D1,28,0.25,0.1071,0.0,0.3571,,,
+Muse,secondary,after: D3,28,0.1786,0.1071,0.0,0.2857,,,

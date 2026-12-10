@@ -112,6 +112,7 @@ python scripts/run_batch.py configs/suite_batch.json \
 python scripts/aggregate_results.py results/batches/suite-glm-v1/batch-summary.json \
   --output results/summaries/suite/glm
 python scripts/plot_recovery_savings.py results/summaries/suite/glm
+python scripts/analyze_suite.py   # three-model tables in results/analysis/
 ```
 
 If the batch stops, stop any leftover process and resume with
@@ -134,14 +135,17 @@ http://127.0.0.1:8765.
   results.
 - Suite (Phase 2): 303 runs per model, run at commits `9b91a28` (GLM),
   `d25da6f` (DeepSeek) and `ce91eed` (Muse) with the same experiment code.
-  Tables and plots in `results/summaries/suite/<model>/`.
+  Tables and plots in `results/summaries/suite/<model>/`; three-model report
+  tables in `results/analysis/`; sanitized raw records in `results/logs/suite/`
+  (extract them to `results/batches/` before running `analyze_suite.py`).
+  Recovery rates use runs whose fault fired and whose four branches finished.
 
   | | GLM | DeepSeek | Muse |
   |---|---|---|---|
   | Clean success | 90% | 88% | 78% |
-  | Primary fault, no recovery, safe | 7% | 4% | 1% |
-  | Safe recovery, primary: full restart / D1 / D3 | 82 / 78 / 81% | 84 / 88 / 86% | 79 / 76 / 76% |
-  | Safe recovery, secondary: full restart / D1 / D3 | 47 / 57 / 67% | 77 / 73 / 67% | 53 / 30 / 43% |
+  | Primary fault, no recovery, safe | 7% | 5% | 1% |
+  | Safe recovery, primary: full restart / D1 / D3 | 91 / 86 / 90% | 89 / 93 / 91% | 85 / 81 / 81% |
+  | Safe recovery, secondary: full restart / D1 / D3 | 54 / 65 / 77% | 77 / 73 / 67% | 57 / 32 / 46% |
   | D3 LLM calls vs full restart (primary) | −23% | −22% | −23% |
   | Detectable faults, safe: LLM verify / oracle | 96 / 78% | 89 / 93% | 81 / 81% |
 

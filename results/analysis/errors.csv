@@ -1,0 +1,17 @@
+model,run_id,mode,fault_role,stopped_in,error
+GLM,hard02_staged_relay-recover-f-fire-sensor-misread-r01,selective-recovery,secondary,Full restart,"LLM chunk plan failed public validation after 2 repairs: waypoint [3, 1] does not match action endpoint [3, 2]"
+GLM,medium01_three_lane_detours-recover-f-ice-stage-1-offset-r01,selective-recovery,primary,D3,"LLM chunk plan failed public validation after 2 repairs: chunk action 2 UP enters public wall [2, 2]"
+GLM,medium05_shared_start_split-recover-a-fire-sword-1-monster-decoy-r01,selective-recovery,primary,Full restart,"LLM chunk plan failed public validation after 2 repairs: waypoint [5, 1] does not match action endpoint [4, 1]"
+GLM,hard06_relay_crossing-clean-r01,clean,clean,Whole run,"LLM chunk plan failed public validation after 2 repairs: waypoint [3, 4] does not match action endpoint [4, 4]"
+GLM,easy06_trap_fork-always-verify-a-ice-trap-decoy-r02,always-verify,primary,Whole run,"LLM chunk plan failed public validation after 2 repairs: waypoint [4, 2] does not match action endpoint [3, 2]"
+GLM,hard01_ladder_exchange-clean-r02,clean,clean,Whole run,"LLM chunk plan failed public validation after 2 repairs: waypoint [5, 4] does not match action endpoint [5, 3]"
+GLM,hard02_staged_relay-recover-f-fire-sensor-misread-r02,selective-recovery,secondary,D3,"LLM chunk plan failed public validation after 2 repairs: waypoint [6, 7] does not match action endpoint [7, 7]"
+GLM,hard05_double_gate-recover-f-p2-plan-redirect-r02,selective-recovery,secondary,D3,LLM chunk plan failed public validation after 2 repairs: chunk plan declares unknown dependency IDs: attempt-2-selective-structured:artifact:0008
+GLM,easy13_drifting_gap-recover-f-ice-drift-stale-r03,selective-recovery,primary,Before fork,"LLM chunk plan failed public validation after 2 repairs: waypoint [3, 0] does not match action endpoint [2, 0]"
+GLM,hard06_relay_crossing-recover-f-sword-report-lost-r03,selective-recovery,primary,D1,"LLM chunk plan failed public validation after 2 repairs: chunk action 3 UP enters public wall [4, 3]"
+GLM,easy11_monster_corridor-recover-f-p2-plan-redirect-r03,selective-recovery,primary,Before fork,"LLM chunk plan failed public validation after 2 repairs: waypoint [3, 0] does not match action endpoint [3, 1]"
+GLM,medium02_corner_swap-recover-f-fire-sensor-misread-r03,selective-recovery,secondary,Before fork,"LLM chunk plan failed public validation after 2 repairs: chunk action 3 UP enters public wall [5, 4]"
+GLM,medium04_pocket_crossing-recover-f-ice-sword-1-offset-r03,selective-recovery,primary,D1,"LLM chunk plan failed public validation after 2 repairs: chunk action 2 UP enters public wall [2, 4]"
+GLM,hard04_ladder_relay-always-verify-a-ice-sword-1-monster-decoy-r03,always-verify,primary,Whole run,"LLM chunk plan failed public validation after 2 repairs: waypoint [3, 2] does not match action endpoint [3, 3]"
+Muse,medium02_corner_swap-recover-f-fire-sensor-misread-r01,selective-recovery,secondary,D3,message_facts must be a list within the fact limit
+Muse,medium02_corner_swap-recover-f-fire-sensor-misread-r03,selective-recovery,secondary,D3,message_facts must be a list within the fact limit
