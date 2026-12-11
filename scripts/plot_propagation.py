@@ -58,8 +58,8 @@ def main() -> int:
         2, 1, figsize=(3.4, 0.205 * sum(heights)), gridspec_kw={"height_ratios": heights, "hspace": 0.0}
     )
     fig.subplots_adjust(left=0, right=1, top=1, bottom=0)
-    # x units are cells: group label, model label, cells, then the n column.
-    group_x, model_x, n_x, right = -3.2, -1.38, len(COLUMNS) + 0.15, len(COLUMNS) + 0.75
+    # x units are cells: group label, model label, then the cells.
+    group_x, model_x, right = -3.2, -1.38, len(COLUMNS) + 0.05
     for panel, (ax, (title, groups)) in enumerate(zip(axes, PANELS)):
         y = 0.0
         for group, group_label in groups:
@@ -73,7 +73,6 @@ def main() -> int:
                 if index == 0:
                     ax.text(group_x, y + 0.5, group_label, ha="left", va="center", color=INK, fontsize=6.5, fontweight="bold")
                 ax.text(model_x, y + 0.5, model, ha="left", va="center", color=INK, fontsize=6.5)
-                ax.text(n_x, y + 0.5, row["fired"], ha="left", va="center", color=INK_2, fontsize=6)
                 y += 1
             y += GROUP_GAP
         ax.set_xlim(group_x, right)
@@ -83,7 +82,6 @@ def main() -> int:
         if panel == 0:
             for x, (_, label) in enumerate(COLUMNS):
                 ax.text(x + 0.5, -0.12, label, ha="center", va="bottom", color=INK_2, fontsize=5.8, linespacing=1.0)
-            ax.text(n_x, -0.12, "n", ha="left", va="bottom", color=INK_2, fontsize=5.8)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     for suffix in (".pdf", ".png"):
         fig.savefig(args.output.with_suffix(suffix), dpi=300, bbox_inches="tight", pad_inches=0.02)
